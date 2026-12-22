@@ -1,0 +1,52 @@
+{
+  "name": "gateway-testsuite",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Gateway-TestSuite: multi-user, no-code Playwright test automation panel with manual and recorder authoring, Jenkins runs and Slack reporting.",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "server": "node server/server.js",
+    "server:dev": "node --watch server/server.js",
+    "start": "concurrently -k -n api,web -c cyan,blue \"npm:server\" \"npm:dev\"",
+    "start:all": "npm run start",
+    "start:prod": "npm run build && NODE_ENV=production node server/server.js",
+    "stop:all": "kill-port 5173 5003",
+    "test": "node --test --test-reporter=spec test/*.test.mjs",
+    "api-test": "node bin/api-test.mjs",
+    "check": "npm run test && npm run build",
+    "jenkins-start": "brew services start jenkins-lts",
+    "jenkins-stop": "brew services stop jenkins-lts",
+    "jenkins-restart": "brew services restart jenkins-lts"
+  },
+  "dependencies": {
+    "@playwright/test": "^1.61.1",
+    "axios": "^1.8.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.22.3",
+    "framer-motion": "^12.4.0",
+    "lucide-react": "^0.475.0",
+    "mongodb": "^7.10.0",
+    "playwright": "^1.50.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.1.5",
+    "recharts": "^3.9.2",
+    "sonner": "^2.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.7",
+    "@types/node": "^26.1.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "kill-port": "^2.0.1",
+    "tailwindcss": "^4.0.7",
+    "vite": "^6.1.0"
+  }
+}

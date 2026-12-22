@@ -1,0 +1,46 @@
+{
+  "source_mode": "image",
+  "source_url": null,
+  "source": "public-reference",
+  "refusal": "ok",
+  "remote_safety": {
+    "public_web_url": null,
+    "scheme": null,
+    "ip_literal_detected": null,
+    "redirects_checked": null,
+    "fetched": null,
+    "scripts_ignored": null,
+    "prompt_injection_detected": null
+  },
+  "macrostructure": "Workbench",
+  "macrostructure_alt": "App Frame",
+  "hero": {
+    "archetype": "F6-Product-grid",
+    "knobs": { "shell": "framed workspace", "density": "compact operational" }
+  },
+  "pitch": {
+    "archetype": "F6-Product-grid",
+    "knobs": { "surface": "white hairline panels", "imagery": "selective onboarding only" }
+  },
+  "nav": { "archetype": "N3", "knobs": { "position": "grouped left rail", "active": "soft neutral fill" } },
+  "footer": { "archetype": "none", "knobs": { "reason": "application shell" } },
+  "display_role": "roman editorial serif",
+  "display_face": null,
+  "body_role": "neutral grotesque",
+  "body_face": null,
+  "label_role": "uppercase grotesque",
+  "label_face": null,
+  "pairing_logic": "two families",
+  "paper_band": "light >85",
+  "paper_value": null,
+  "paper_hue": "neutral-warm",
+  "accent_hue_band": "cyan-blue",
+  "accent_value": null,
+  "accent_footprint": "small ≤5%",
+  "density": "medium",
+  "asymmetry": "left-biased",
+  "treatments": ["framed app shell", "hairline rules", "warm white surfaces", "selective pastel imagery"],
+  "reveal": "not-visible",
+  "motion_library": null,
+  "anti_patterns": []
+}
