@@ -31,7 +31,7 @@ export default function Documentation() {
               <p><Link className="text-link" to="/backend/environments">Ortamlar</Link> ekranında servis adreslerini ve gizli değerleri tanımla. Script editöründeki Uçlar sekmesine seçili ortama ait OpenAPI adresini gir. Diğer sekmeler seçili dile uygun parçacıklar, ortam değişkenleri, araçlar ve cURL dönüşümü sunar.</p>
             </AccordionItem>
             <AccordionItem title="Jenkins ve yerel motor">
-              <p>Çalıştırma motoru sunucu yapılandırmasıyla belirlenir. Panelde Python ve Go scriptleri için Jenkins agent üzerinde ilgili dilin kurulu olması gerekir. Yeni makineye kurulum adımları proje deposundaki <code>docs/KURULUM.md</code> dosyasındadır.</p>
+              <p>Çalıştırma motoru sunucu yapılandırmasıyla belirlenir. Panelde Python ve Go scriptleri için Jenkins agent üzerinde ilgili dilin kurulu olması gerekir. Yeni makineye kurulum adımları proje deposundaki <code>KURULUM.md</code> dosyasındadır.</p>
             </AccordionItem>
             <AccordionItem title="Bildirimler ne gösterir?">
               <p>Üst çubuktaki zil, çalışma alanında elle başlatılan ve GitHub’dan tetiklenen koşuların başarı veya hata bildirimlerini gösterir. Sayaç listede duran bildirimleri sayar. Bildirimi silmek test sonucunu silmez.</p>

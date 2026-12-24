@@ -1,6 +1,7 @@
 import axios from "axios";
+import { BASE_PATH } from "./base-path.js";
 
-export const API_BASE_URL = (import.meta.env?.VITE_API_URL || "").replace(/\/+$/u, "");
+export const API_BASE_URL = (import.meta.env?.VITE_API_URL || "").replace(/\/+$/u, "") || BASE_PATH;
 
 /**
  * How to load a stored evidence address. Our own API needs the session token,
@@ -53,7 +54,7 @@ export const getAdminWorkspace = () => adminWorkspace;
 export function openAdminWorkspace(workspaceId, destination = "/admin") {
   // Keep the current document's requests pinned to its original workspace.
   window.sessionStorage.setItem(ADMIN_WORKSPACE_KEY, workspaceId);
-  window.location.assign(destination);
+  window.location.assign(`${BASE_PATH}${destination}`);
 }
 /** Called once by the auth provider; fires when the server rejects the session. */
 export function onSessionExpired(handler) { onUnauthorized = handler; }

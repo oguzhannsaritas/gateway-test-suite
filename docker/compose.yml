@@ -1,0 +1,186 @@
+# Gateway-TestSuite on one machine. ./kur.sh writes the settings in docker/.env
+# and starts everything; run other docker compose commands from this folder.
+name: gateway-testsuite
+
+x-service: &service
+  restart: unless-stopped
+  init: true
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+# People's tests run in these containers.
+x-runs-tests: &runs-tests
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  shm_size: 1gb
+
+x-agent: &agent
+  <<: [*service, *runs-tests]
+  profiles: [jenkins]
+  image: gateway-testsuite/agent
+  networks: [runner]
+  depends_on:
+    jenkins: { condition: service_healthy }
+  # Healthy = the connection to Jenkins is open.
+  healthcheck:
+    test: ["CMD", "sh", "-c", "grep -qhE \":$$(printf %04X ${JENKINS_PORT:-8080}) 01 \" /proc/net/tcp /proc/net/tcp6"]
+    interval: 5s
+    timeout: 5s
+    retries: 12
+    start_period: 60s
+
+services:
+  panel:
+    <<: [*service, *runs-tests]
+    image: gateway-testsuite/panel
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: panel
+      args: { PANEL_URL: "${PANEL_URL:-}" }
+    ports: ["${PANEL_LISTEN:-127.0.0.1:5003}:5003"]
+    networks: [data, runner]
+    depends_on:
+      mongo: { condition: service_healthy }
+    stop_grace_period: 30s
+    environment:
+      HOST: 0.0.0.0
+      PORT: 5003
+      TRUST_PROXY: "true"
+      TZ: ${TZ:-Europe/Istanbul}
+      PANEL_URL:
+      ALLOW_REGISTRATION:
+      APP_SECRET: ${APP_SECRET:?missing, run ./kur.sh}
+      SYSTEM_ADMIN_PASSWORD_HASH:
+      MONGODB_URI: mongodb://gts-panel:${MONGO_PANEL_PASSWORD:?missing, run ./kur.sh}@mongo:27017/gateway_testsuite?authSource=gateway_testsuite
+      MONGODB_DATABASE: gateway_testsuite
+      # COMPOSE_PROFILES=jenkins starts Jenkins below and hands the tests to it.
+      RUNNER_MODE: ${COMPOSE_PROFILES:-local}
+      JENKINS_JOB_URL: ${COMPOSE_PROFILES:+http://jenkins.localhost:${JENKINS_PORT:-8080}/job/Gateway-TestSuite}
+      JENKINS_USER: gateway-panel
+      JENKINS_TOKEN:
+      JENKINS_SOURCE_DIR: /app
+      # Optional limits, described in README.md. Only the ones set in docker/.env are passed on.
+      MAX_LOCAL_RUNS:
+      MAX_RUNS_PER_USER:
+      MAX_STRESS_REQUESTS:
+      MAX_STRESS_DURATION_SEC:
+      STEP_TIMEOUT_MS:
+      NAVIGATION_TIMEOUT_MS:
+      JSON_BODY_LIMIT:
+      STATS_TIME_ZONE:
+      GITHUB_POLL_INTERVAL_MS:
+      JENKINS_QUEUE_TIMEOUT_MS:
+      JENKINS_RUN_TIMEOUT_MS:
+      JENKINS_ARTIFACT_MAX_COUNT:
+      JENKINS_ARTIFACT_MAX_FILE_BYTES:
+      JENKINS_ARTIFACT_MAX_TOTAL_BYTES:
+
+  mongo:
+    <<: *service
+    image: gateway-testsuite/mongo
+    build: { context: .., dockerfile: docker/Dockerfile, target: mongo }
+    networks: [data]
+    stop_grace_period: 60s
+    volumes: [mongo-data:/data/db]
+    tmpfs: [/data/configdb]
+    environment:
+      TZ: ${TZ:-Europe/Istanbul}
+      MONGO_INITDB_ROOT_USERNAME: gts-db-admin
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ADMIN_PASSWORD:?missing, run ./kur.sh}
+      MONGO_PANEL_PASSWORD:
+      # MongoDB 8 refuses to start on Linux 6.19 - 7.0.13 with its per-CPU memory
+      # cache (SERVER-121912). This turns the cache off, so every kernel works.
+      GLIBC_TUNABLES: glibc.pthread.rseq=1
+    # While the accounts are being created MongoDB listens on 127.0.0.1 only.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<> /dev/tcp/$$HOSTNAME/27017"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  backup:
+    <<: *service
+    image: gateway-testsuite/mongo
+    entrypoint: [backup]
+    networks: [data]
+    depends_on:
+      mongo: { condition: service_healthy }
+    volumes:
+      - ${BACKUP_DIR:-../yedekler}:/backups:z
+      - .:/settings:ro,z
+      - jenkins-home:/jenkins
+    tmpfs: [/data/db, /data/configdb]   # unused here; keeps Docker from adding volumes for them
+    environment:
+      TZ: ${TZ:-Europe/Istanbul}
+      MONGO_ADMIN_PASSWORD:
+      BACKUP_KEEP:
+    healthcheck:
+      test: ["CMD", "backup", "healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 120s
+
+  # ── Only with COMPOSE_PROFILES=jenkins ─────────────────────────────────
+  jenkins:
+    <<: *service
+    init: false   # the image brings its own
+    profiles: [jenkins]
+    image: gateway-testsuite/jenkins
+    build: { context: .., dockerfile: docker/Dockerfile, target: jenkins }
+    ports: ["127.0.0.1:${JENKINS_PORT:-8080}:${JENKINS_PORT:-8080}"]
+    stop_grace_period: 60s
+    networks:
+      # Browsers open *.localhost on their own computer, so the links in the
+      # panel work through an SSH tunnel to this port.
+      runner: { aliases: [jenkins.localhost] }
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - browser-key:/agent-keys/gateway-browser
+      - backend-key:/agent-keys/gateway-backend
+    environment:
+      TZ: ${TZ:-Europe/Istanbul}
+      JENKINS_OPTS: --httpPort=${JENKINS_PORT:-8080}
+      JENKINS_ADDRESS: &jenkins-address http://jenkins.localhost:${JENKINS_PORT:-8080}/
+      JENKINS_ADMIN_PASSWORD:
+      JENKINS_TOKEN:
+      BROWSER_EXECUTORS:
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:${JENKINS_PORT:-8080}/login"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 180s
+
+  agent-browser:
+    <<: *agent
+    build: { context: .., dockerfile: docker/Dockerfile, target: agent }
+    volumes: [browser-key:/agent-key:ro, browser-work:/home/node]
+    environment:
+      TZ: ${TZ:-Europe/Istanbul}
+      AGENT_NAME: gateway-browser
+      JENKINS_ADDRESS: *jenkins-address
+
+  agent-backend:
+    <<: *agent
+    volumes: [backend-key:/agent-key:ro, backend-work:/home/node]
+    environment:
+      TZ: ${TZ:-Europe/Istanbul}
+      AGENT_NAME: gateway-backend
+      JENKINS_ADDRESS: *jenkins-address
+
+networks:
+  # The database cannot be reached from the agents or from outside.
+  data: { internal: true }
+  runner:
+
+volumes:
+  mongo-data:
+  jenkins-home:
+  browser-key:
+  backend-key:
+  browser-work:
+  backend-work:

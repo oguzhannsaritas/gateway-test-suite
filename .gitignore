@@ -23,3 +23,6 @@ docs/
 .agents/
 .hallmark/
 skills-lock.json
+
+# Backups made by ./kur.sh
+yedekler/

@@ -7,6 +7,7 @@ import { Button } from "../ui/button";
 import { Select } from "../ui/select";
 import InfoTip from "../ui/info-tip";
 import * as api from "../../lib/api";
+import { BASE_PATH } from "../../lib/base-path";
 import { copyText, getErrorMessage } from "../../lib/utils";
 import { useAuth } from "./auth-context";
 
@@ -15,7 +16,7 @@ const ROLE_OPTIONS = [
   { value: "admin", label: "Yönetici · tam yetki" },
   { value: "visitor", label: "Ziyaretçi · yalnızca görüntüleme" },
 ];
-const inviteLink = (code) => `${window.location.origin}/register?invite=${encodeURIComponent(code)}`;
+const inviteLink = (code) => `${window.location.origin}${BASE_PATH}/register?invite=${encodeURIComponent(code)}`;
 /** Accept a bare code or a whole invite link. */
 function inviteCodeFrom(input) {
   const raw = String(input || "").trim();
@@ -131,7 +132,7 @@ export default function ProfilePage() {
   // no page keeps data (or unsaved steps) of the previous workspace.
   const enterWorkspace = (session) => {
     auth.adopt(session);
-    window.location.assign("/");
+    window.location.assign(`${BASE_PATH}/`);
   };
   const accept = async (item) => {
     const next = await run(() => api.acceptInvitation({ id: item.id }), `${item.workspaceName} alanına katıldın.`, "Davet kabul edilemedi.");

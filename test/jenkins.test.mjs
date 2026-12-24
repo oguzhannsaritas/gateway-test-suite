@@ -469,6 +469,14 @@ describe('Jenkins service', () => {
 });
 
 describe('Jenkinsfile', () => {
+  it('declares the same parameters as the job that the container installation creates', () => {
+    const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+    const declared = [...read('Jenkinsfile').matchAll(/^ {4}(string|text|choice)\(name: '(\w+)'/gmu)].map((match) => `${match[1]} ${match[2]}`);
+    const created = [...read('docker/jenkins-init.groovy').matchAll(/new (\w+)ParameterDefinition\('(\w+)'/gu)].map((match) => `${match[1].toLowerCase()} ${match[2]}`);
+    assert.ok(declared.length > 0);
+    assert.deepEqual(created, declared);
+  });
+
   // Jenkins leaves parameters with an empty value out of the shell environment.
   it('prepares a workspace checked out from SCM, where no source folder is sent', () => {
     const jenkinsfile = readFileSync(new URL('../Jenkinsfile', import.meta.url), 'utf8');

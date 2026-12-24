@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import { MotionConfig } from "framer-motion";
 import { Toaster } from "sonner";
 import App from "./app";
+import { BASE_PATH } from "./lib/base-path";
 import { StepsProvider } from "./components/dashboard-page/stepsContext";
 import { UiPreferencesProvider, useUiPreferences } from "./components/ui/ui-preferences";
 import { AuthProvider, useAuth } from "./components/account/auth-context";
@@ -37,7 +38,7 @@ function PanelToaster() {
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename={BASE_PATH || "/"}>
       <MotionConfig reducedMotion="user">
         <UiPreferencesProvider>
           <AuthProvider>

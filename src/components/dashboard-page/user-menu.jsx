@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Check, ChevronDown, LogOut, Plug, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { switchWorkspace } from "../../lib/api";
+import { BASE_PATH } from "../../lib/base-path";
 import { getErrorMessage } from "../../lib/utils";
 import { useAuth } from "../account/auth-context";
 
@@ -28,7 +29,7 @@ export default function UserMenu() {
       auth.adopt(await switchWorkspace(workspace.id));
       setOpen(false);
       // Every page caches its own workspace data; reload so nothing leaks across.
-      window.location.assign("/");
+      window.location.assign(`${BASE_PATH}/`);
     } catch (error) { toast.error(getErrorMessage(error, "Çalışma alanı değiştirilemedi.")); }
   };
 

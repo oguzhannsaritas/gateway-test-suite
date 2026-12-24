@@ -2,7 +2,7 @@
 
 Çok kullanıcılı, kodsuz uçtan uca test paneli. Senaryoları elle kurar ya da tarayıcıdan kaydedersin; panel bunları yerel motorda veya Jenkins'te çalıştırır, her adımın ekran görüntüsünü ve oturum videosunu saklar, sonucu Slack'e gönderir.
 
-**Bir sunucuya kuracaksan [KURULUM.md](KURULUM.md) ile başla.** Makine, MongoDB, HTTPS, Jenkins, verilerin yeri, yedek ve güncelleme orada sırayla anlatılır. Aşağıdaki [Kurulum](#kurulum) bölümü kendi bilgisayarın içindir.
+**Bir sunucuya kuracaksan [KURULUM.md](KURULUM.md) ile başla.** Panel, MongoDB ve Jenkins tek komutla (`./kur.sh`) Docker üzerinde kurulur; HTTPS, yedek ve güncelleme de orada. Aşağıdaki [Kurulum](#kurulum) bölümü kendi bilgisayarın içindir.
 
 ## Özellikler
 
@@ -36,12 +36,13 @@ Testler: `npm test` · Derleme: `npm run build` · İkisi birden: `npm run check
 | --- | --- |
 | `PORT`, `HOST` | API adresi. Proxy (ör. Nginx) aynı makinedeyse de `127.0.0.1` kalır. |
 | `TRUST_PROXY` | API bir reverse proxy arkasındaysa `true`. Proxy, `X-Forwarded-For` başlığına bağlanan kişinin adresini yazmalıdır. |
+| `PANEL_URL` | Panel bir alt yolda açılacaksa tam adresi, örneğin `https://sirket.com/test-suite`. Değişince arayüz yeniden derlenmeli. Alan adının kökünde açılıyorsa gerekmez. |
 | `VITE_HOST` | Geliştirme arayüzünün dinlediği adres (varsayılan `127.0.0.1`). |
 | `VITE_ALLOWED_HOSTS` | Geliştirme arayüzünü açabilecek ek adresler, virgülle ayrılır (ör. ngrok adresi). |
 | `VITE_API_URL` | Arayüzün API adresi. `/` = aynı köken (önerilen). |
 | `CORS_ORIGIN` | Yalnızca arayüz API'ye başka bir kökenden ulaşıyorsa gerekir. |
 | `ALLOW_REGISTRATION` | `false` yapılırsa yalnızca davet bağlantısıyla kayıt olunur. |
-| `SYSTEM_ADMIN_PASSWORD_HASH` | Sistem yöneticisinin (**AdminGateway**) parola özeti. Boşsa bu hesap kapalıdır. Nasıl üretildiği [KURULUM.md](KURULUM.md#5-ayarlar) içinde. |
+| `SYSTEM_ADMIN_PASSWORD_HASH` | Sistem yöneticisinin (**AdminGateway**) parola özeti. Boşsa bu hesap kapalıdır. Nasıl üretildiği [KURULUM-DOCKERSIZ.md](KURULUM-DOCKERSIZ.md#5-ayarlar) içinde. |
 | `APP_SECRET` | Slack ve GitHub token'larını ve gizli ortam değerlerini şifreleyen anahtar. Boşsa `server/data/app-secret.key` içinde üretilir; üretimde uzun rastgele bir değer ver. |
 | `MONGODB_URI`, `MONGODB_DATABASE` | MongoDB bağlantısı. |
 | `MONGODB_DISABLED` | `true` = her şey `server/data` altındaki JSON dosyalarında tutulur. |
@@ -62,7 +63,7 @@ Testler: `npm test` · Derleme: `npm run build` · İkisi birden: `npm run check
 
 ## Üretime alma
 
-Sunucu kurulumu [KURULUM.md](KURULUM.md) içinde baştan sona anlatılır. Servis kurmadan denemek için `npm run start:prod` arayüzü derler ve API ile aynı porttan (`5003`) sunar.
+Sunucu kurulumu [KURULUM.md](KURULUM.md) içinde anlatılır. Servis kurmadan denemek için `npm run start:prod` arayüzü derler ve API ile aynı porttan (`5003`) sunar.
 
 Jenkins tek bir servis hesabıyla tetiklenir. Koşunun kime ait olduğu panelde tutulur, build açıklamasında da başlatan kullanıcı görünür. Her koşu ayrı bir build ve ayrı bir çalışma klasöründe çalışır.
 
@@ -83,14 +84,14 @@ Jenkins aynı anda executor sayısı kadar build çalıştırır; fazlası Jenki
 
 ## Jenkins (yerel)
 
-Jenkins'in ilk açılışı ve yönetici hesabı [KURULUM.md, 9.2](KURULUM.md#92-aç-ve-ayarla), başka hesaplar ve güvenlik ayarları [9.8](KURULUM.md#98-hesaplar-ve-güvenlik) bölümünde.
+`./kur.sh` Jenkins'i kendisi hazırlar, bu bölüm yalnızca elle kurulan Jenkins içindir. İlk açılış ve yönetici hesabı [KURULUM-DOCKERSIZ.md, 9.2](KURULUM-DOCKERSIZ.md#92-aç-ve-ayarla), başka hesaplar ve güvenlik ayarları [9.8](KURULUM-DOCKERSIZ.md#98-hesaplar-ve-güvenlik) bölümünde.
 
 1. `Gateway-TestSuite` adında bir **Pipeline** job oluştur. Ayar sayfasındaki **Pipeline** bölümünde **Definition** alanı **Pipeline script** olsun, **Script** kutusuna [Jenkinsfile](Jenkinsfile) dosyasının tamamını yapıştır, **Use Groovy Sandbox** işaretli kalsın. Kaydet.
 2. **Build Now** düğmesine bir kez bas. Bu ilk çalıştırma `TEST_NAME veya SCENARIO_B64 geçersiz.` yazıp başarısız olur ve job'un parametreleriyle eski build'leri silme ayarını tanımlar. Bunları elle girme.
 3. Kullanıcı menüsü → **Security** → **API Token** ile token üret.
 4. `.env` içine `JENKINS_JOB_URL`, `JENKINS_USER`, `JENKINS_TOKEN` yaz ve API'yi yeniden başlat. Job'a başka bir ad verdiysen `JENKINS_JOB_URL` o adla bitmeli.
 
-Tarayıcı koşuları için job Playwright senaryosunu çalıştırır. Ekran görüntüleri, video ve sonuç dosyası artifact olarak arşivlenir ve uygulamaya alınır. Backend koşuları için aşağıdaki agent ve Credentials ayarları kullanılır. Betik Jenkins'te kopya olarak durduğu için `Jenkinsfile` değiştiğinde **Script** kutusunu da güncelle. Sunucu kurulumunda buna gerek yoktur, Jenkins betiği depodan okur ([KURULUM.md, 9.4](KURULUM.md#94-test-işi)).
+Tarayıcı koşuları için job Playwright senaryosunu çalıştırır. Ekran görüntüleri, video ve sonuç dosyası artifact olarak arşivlenir ve uygulamaya alınır. Backend koşuları için aşağıdaki agent ve Credentials ayarları kullanılır. Betik Jenkins'te kopya olarak durduğu için `Jenkinsfile` değiştiğinde **Script** kutusunu da güncelle. Sunucu kurulumunda buna gerek yoktur, Jenkins betiği depodan okur ([KURULUM-DOCKERSIZ.md, 9.4](KURULUM-DOCKERSIZ.md#94-test-işi)).
 
 Yerel job ayrı bir Backend agent kullanıyorsa, panelin `JENKINS_SOURCE_DIR` değerini ve Jenkins genel ortamındaki (**Manage Jenkins → System → Global properties → Environment variables**) `GTS_LOCAL_SOURCE_DIR` değerini aynı mutlak proje yoluna ayarla. Pipeline Backend için gereken dosyaları agent'a Jenkins üzerinden aktarır. SCM kullanan bir job için bu ayarlara gerek yoktur.
 

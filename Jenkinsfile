@@ -18,6 +18,18 @@ def prepareWorkspace() {
   '''
 }
 
+// The Docker agent ships the packages of its own version; other agents install them.
+def linkShippedPackages() {
+  sh '''#!/bin/sh
+    set -eu
+    shipped="${GTS_NODE_MODULES:-}"
+    if [ -n "$shipped" ] && [ "$(cat "$shipped/.gts-lock" 2>/dev/null || true)" = "$(cksum package-lock.json | cut -d' ' -f1,2)" ]; then
+      rm -rf node_modules
+      ln -s "$shipped" node_modules
+    fi
+  '''
+}
+
 pipeline {
   agent none
 
@@ -69,6 +81,7 @@ pipeline {
         script {
           withEnv(['PATH+GTS=/usr/local/bin:/opt/homebrew/bin', 'SCENARIO_B64=']) {
             prepareWorkspace()
+            linkShippedPackages()
             sh '''#!/bin/sh
               set -eu
               mkdir -p e2e
@@ -91,10 +104,11 @@ pipeline {
       }
     }
 
+    // Only where the Backend agent cannot read SOURCE_DIR itself, see README.
     stage('Package local Backend source') {
       when {
         beforeAgent true
-        expression { params.RUN_KIND == 'backend' && params.SOURCE_DIR?.trim() }
+        expression { params.RUN_KIND == 'backend' && params.SOURCE_DIR?.trim() && env.GTS_LOCAL_SOURCE_DIR }
       }
       agent { label 'built-in' }
       steps {
@@ -126,13 +140,14 @@ pipeline {
         script {
           withEnv(['PATH+GTS=/usr/local/bin:/opt/homebrew/bin', 'SCENARIO_B64=']) {
             deleteDir()
-            if (params.SOURCE_DIR?.trim()) {
+            if (params.SOURCE_DIR?.trim() && env.GTS_LOCAL_SOURCE_DIR) {
               unstash 'local-backend-source'
               sh 'tar -xf source.tar && unlink source.tar'
             } else {
               prepareWorkspace()
             }
-            sh 'npm ci --omit=dev --no-audit --no-fund'
+            linkShippedPackages()
+            sh '[ -d node_modules ] || npm ci --omit=dev --no-audit --no-fund'
             writeFile file: '.gts-backend-input.json', text: params.SCENARIO_B64, encoding: 'Base64'
             if (params.BACKEND_CREDENTIAL_ID) {
               withCredentials([string(credentialsId: params.BACKEND_CREDENTIAL_ID, variable: 'GTS_BACKEND_SECRETS')]) {

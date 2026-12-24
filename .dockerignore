@@ -1,0 +1,19 @@
+# Only the files named here reach the images, so settings, backups and personal
+# files can never end up in one.
+*
+!package.json
+!package-lock.json
+!vite.config.js
+!playwright.config.js
+!index.html
+!tokens.css
+!Jenkinsfile
+!public
+!shared
+!src
+!server
+!bin
+!docker
+server/data
+docker/.env
+**/.DS_Store

@@ -21,6 +21,7 @@ import { createAutomationService } from './services/automation.js';
 import { createSecretBox, resolveAppSecret } from './services/security.js';
 import { claimLegacyMongoData, closeMongoConnection, mongoConfigured } from './services/mongodb.js';
 import { ValidationError } from './utils/validation.js';
+import { panelPath } from '../shared/panel-url.js';
 import { asyncRoute, requireSession, scopeSystemAdmin } from './http.js';
 import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
@@ -59,6 +60,7 @@ export function createApp({
   registrationOpen = !['false', '0', 'off', 'no'].includes(String(process.env.ALLOW_REGISTRATION ?? 'true').toLowerCase()),
   runnerMode = process.env.RUNNER_MODE || 'jenkins',
   clientDir = path.join(PROJECT_ROOT, 'dist'),
+  panelUrl = process.env.PANEL_URL,
   hasScreen,
 } = {}) {
   const rootDir = path.resolve(configuredRoot || PROJECT_ROOT);
@@ -115,6 +117,16 @@ export function createApp({
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', truthy(process.env.TRUST_PROXY));
+  // Below another site (PANEL_URL=https://sirket.com/test-suite) the panel
+  // answers with and without that path, so a proxy may remove it or keep it.
+  const basePath = panelPath(panelUrl);
+  if (basePath) {
+    app.use((request, _response, next) => {
+      const rest = request.url.slice(basePath.length);
+      if (request.url.startsWith(basePath) && /^(?:$|[/?])/u.test(rest)) request.url = rest.startsWith('/') ? rest : `/${rest}`;
+      next();
+    });
+  }
   // Same-origin requests (the API serving its own client) are always allowed;
   // other origins must be listed in CORS_ORIGIN.
   app.use(cors((request, callback) => {
