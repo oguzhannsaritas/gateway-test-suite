@@ -83,13 +83,16 @@ Jenkins aynı anda executor sayısı kadar build çalıştırır; fazlası Jenki
 
 ## Jenkins (yerel)
 
-1. `Gateway-TestSuite` adında bir Pipeline job oluştur ve betik olarak `Jenkinsfile` içeriğini kullan.
-2. Kullanıcı menüsü → **Security** → **API Token** ile token üret.
-3. `.env` içine `JENKINS_JOB_URL`, `JENKINS_USER`, `JENKINS_TOKEN` yaz ve API'yi yeniden başlat.
+Jenkins'in ilk açılışı ve yönetici hesabı [KURULUM.md, 9.2](KURULUM.md#92-aç-ve-ayarla), başka hesaplar ve güvenlik ayarları [9.8](KURULUM.md#98-hesaplar-ve-güvenlik) bölümünde.
 
-Tarayıcı koşuları için job Playwright senaryosunu çalıştırır. Ekran görüntüleri, video ve sonuç dosyası artifact olarak arşivlenir ve uygulamaya alınır. Backend koşuları için aşağıdaki agent ve Credentials ayarları kullanılır. Job'un Pipeline betiği arayüzde tutuluyorsa `Jenkinsfile` güncellendiğinde içeriğini de güncelle. Jenkins yeni build parametrelerini ilk Pipeline başlatıldığında tanımlar.
+1. `Gateway-TestSuite` adında bir **Pipeline** job oluştur. Ayar sayfasındaki **Pipeline** bölümünde **Definition** alanı **Pipeline script** olsun, **Script** kutusuna [Jenkinsfile](Jenkinsfile) dosyasının tamamını yapıştır, **Use Groovy Sandbox** işaretli kalsın. Kaydet.
+2. **Build Now** düğmesine bir kez bas. Bu ilk çalıştırma `TEST_NAME veya SCENARIO_B64 geçersiz.` yazıp başarısız olur ve job'un parametreleriyle eski build'leri silme ayarını tanımlar. Bunları elle girme.
+3. Kullanıcı menüsü → **Security** → **API Token** ile token üret.
+4. `.env` içine `JENKINS_JOB_URL`, `JENKINS_USER`, `JENKINS_TOKEN` yaz ve API'yi yeniden başlat. Job'a başka bir ad verdiysen `JENKINS_JOB_URL` o adla bitmeli.
 
-Yerel job ayrı bir Backend agent kullanıyorsa, panelin `JENKINS_SOURCE_DIR` değerini ve Jenkins genel ortamındaki `GTS_LOCAL_SOURCE_DIR` değerini aynı mutlak proje yoluna ayarla. Pipeline Backend için gereken dosyaları agent'a Jenkins üzerinden aktarır. SCM kullanan bir job için bu ayarlara gerek yoktur.
+Tarayıcı koşuları için job Playwright senaryosunu çalıştırır. Ekran görüntüleri, video ve sonuç dosyası artifact olarak arşivlenir ve uygulamaya alınır. Backend koşuları için aşağıdaki agent ve Credentials ayarları kullanılır. Betik Jenkins'te kopya olarak durduğu için `Jenkinsfile` değiştiğinde **Script** kutusunu da güncelle. Sunucu kurulumunda buna gerek yoktur, Jenkins betiği depodan okur ([KURULUM.md, 9.4](KURULUM.md#94-test-işi)).
+
+Yerel job ayrı bir Backend agent kullanıyorsa, panelin `JENKINS_SOURCE_DIR` değerini ve Jenkins genel ortamındaki (**Manage Jenkins → System → Global properties → Environment variables**) `GTS_LOCAL_SOURCE_DIR` değerini aynı mutlak proje yoluna ayarla. Pipeline Backend için gereken dosyaları agent'a Jenkins üzerinden aktarır. SCM kullanan bir job için bu ayarlara gerek yoktur.
 
 ## Slack
 

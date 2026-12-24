@@ -10,7 +10,7 @@ Bu rehber projeyi boş bir Linux makinesine baştan sona kurar: panel, veritaban
 6. [Paneli başlat](#6-paneli-başlat)
 7. [Kurulumu dene](#7-kurulumu-dene)
 8. [Alan adı ve HTTPS](#8-alan-adı-ve-https)
-9. [Jenkins](#9-jenkins)
+9. [Jenkins](#9-jenkins): kurulum, hesaplar, test işi, agent'lar, güvenlik
 10. [Ekibi ekle](#10-ekibi-ekle)
 11. [Veriler nerede saklanır](#11-veriler-nerede-saklanır)
 12. [Yedek ve geri yükleme](#12-yedek-ve-geri-yükleme)
@@ -378,6 +378,8 @@ Panel artık `https://test.sirket.com` adresinde açılır. Sertifika kendiliği
 
 Jenkins testleri sıraya koyar ve iki agent'a dağıtır: `gateway-browser` tarayıcı testlerini, `gateway-backend` API testlerini çalıştırır. İkisi de bu makinede, ayrı ve yetkisi sınırlı kullanıcılarla çalışır.
 
+Bölümün sırası: [kurulum](#91-kur), [ilk açılış ve yönetici hesabı](#92-aç-ve-ayarla), [panelin hesabı](#93-panelin-jenkins-hesabı), [test işi](#94-test-işi), [agent'lar](#95-agentlar), [panele bağlama](#96-paneli-jenkinse-bağla), [gizli değerler](#97-api-testlerinin-gizli-değerleri), [hesaplar ve güvenlik](#98-hesaplar-ve-güvenlik).
+
 ### 9.1. Kur
 
 İlk blok Jenkins'in yalnızca makinenin içinden dinlemesini sağlar, bu yüzden kurulumdan önce gelir.
@@ -401,9 +403,11 @@ sudo apt-get update
 sudo apt-get install -y jenkins
 ```
 
+Jenkins kendiliğinden başlar. `systemctl is-active jenkins` çıktısı `active` olmalı. Değilse sebebini `sudo journalctl -u jenkins -n 50 --no-pager` gösterir.
+
 ### 9.2. Aç ve ayarla
 
-**Kendi bilgisayarında** tünel aç. İki port da 8080 olmalı.
+**Kendi bilgisayarında** tünel aç. İki port da 8080 olmalı. Bilgisayarında bu portu başka bir program kullanıyorsa (örneğin yerel bir Jenkins) önce onu durdur.
 
 ```bash
 ssh -L 8080:127.0.0.1:8080 kullanici@SUNUCU
@@ -415,22 +419,46 @@ Tarayıcıda `http://127.0.0.1:8080` adresini aç. İstediği ilk parolayı sunu
 sudo cat /var/lib/jenkins/secrets/initialAdminPassword
 ```
 
-1. **Install suggested plugins** seç ve bitmesini bekle.
-2. Kendi yönetici hesabını oluştur.
+Jenkins, tarayıcının dilini kullanır. Tarayıcın Türkçeyse bu rehberdeki adların bir kısmını şöyle görürsün:
+
+| Rehberde | Türkçe arayüzde |
+| --- | --- |
+| Install suggested plugins | Önerilen eklentileri yükle |
+| Manage Jenkins | Jenkins'i Yönet |
+| Nodes, New Node | Sunucular ve Bulutlar, Yeni Sunucu |
+| Number of executors (Built-In Node) | Yapılandırma işlemleri sayısı |
+| Users, Create User | Kullanıcılar, Kullanıcı Oluştur |
+| Security, Security Realm, Authorization | Güvenlik, Güvenlik Alanı, Yetkilendirme |
+| Matrix-based security | Matris-temelli Güvenlik |
+| Overall, Job (yetki grupları) | Tüm Hepsi, İş |
+| Anonymous | Bilinmeyen |
+| New Item | Yeni Öğe |
+| Configure | Yapılandır |
+| Build Now | Şimdi Yapılandır |
+| Plugins, Updates | Eklentiler, Güncellemeler |
+| Save, Delete, Sign in | Kaydet, Sil, Oturum aç |
+
+Sırayla:
+
+1. **Install suggested plugins** seç ve bitmesini bekle. Başka eklenti gerekmez.
+2. Kendi yönetici hesabını oluştur ve parolasını parola kasasına kaydet. E-posta alanı boş bırakılamaz. **Skip and continue as admin** seçme, o zaman yönetici `admin` adıyla ve ilk parolayla kalır.
 3. **Jenkins URL** ekranında tam olarak `http://127.0.0.1:8080/` yazsın. `.env` içindeki `JENKINS_JOB_URL` de aynı şekilde başlar. Biri `localhost`, diğeri `127.0.0.1` olursa panel sonuçları alamaz.
 4. **Manage Jenkins → Nodes → Built-In Node → Configure** sayfasında **Number of executors** değerini `0` yap. Böylece testler Jenkins'in kendi kullanıcısıyla çalışmaz.
 
 ### 9.3. Panelin Jenkins hesabı
 
-1. **Manage Jenkins → Users → Create User** ile `gateway-panel` kullanıcısını oluştur. Parolası uzun ve rastgele olsun.
-2. **Manage Jenkins → Security → Authorization** altında **Matrix-based security** seç. **Add user** ile önce **kendini** ekleyip **Administer** kutusunu işaretle, yoksa Jenkins'e bir daha giremezsin. Sonra `gateway-panel` ekle ve yalnızca **Overall / Read**, **Job / Read** ve **Job / Build** kutularını işaretle. Kaydet.
-3. Tarayıcının gizli penceresinde `gateway-panel` ile giriş yap. Kullanıcı menüsünden **Security → API Token → Add new Token** seç. Süre için **No Expiration** seç, süreli bir token dolduğu gün testler durur. **Generate** düğmesine bas ve token'ı kopyala, bir daha gösterilmez.
+1. **Manage Jenkins → Users → Create User** ile `gateway-panel` kullanıcısını oluştur. Parolası uzun ve rastgele olsun. E-posta alanına ekibin bir adresini yaz, boş bırakılamaz.
+2. **Manage Jenkins → Security → Authorization** altında **Matrix-based security** seç ve yetkileri ver:
+   - **Add user** düğmesine bas, önce **kendi** kullanıcı adını yaz. Açılan listede **Overall** altındaki **Administer** yetkisine tıkla. Bunu atlarsan Jenkins'e bir daha giremezsin.
+   - **Add user** ile `gateway-panel` ekle ve yalnızca şu üçüne tıkla: **Overall / Read**, **Job / Read**, **Job / Build**.
+   - Seçtiğin yetki maviye döner. **Anonymous** ve **Authenticated Users** satırlarına yetki verme. Kaydet.
+3. Tarayıcının gizli penceresinde `gateway-panel` ile giriş yap. Kullanıcı menüsünden **Security → API Token → Add new token** seç ve ad olarak `panel` yaz. Süre için **No Expiration** seç, süreli bir token dolduğu gün testler durur. **Generate** düğmesine bas ve token'ı kopyala, bir daha gösterilmez.
 
 ### 9.4. Test işi
 
 1. Depo özelse önce token'ı Jenkins'e ekle: **Manage Jenkins → Credentials → System → Global** sayfasında **Add Credentials** düğmesine bas, **Username with password** seç ve **Next** de. **Username** alanına `oguzhannsaritas`, **Password** alanına [4. bölümdeki](#4-proje) token'ı yazıp kaydet.
 2. **New Item** seç, ad olarak `Gateway-TestSuite` yaz, **Pipeline** türünü seç ve **OK**'e bas.
-3. **Pipeline** bölümünü doldurup kaydet:
+3. Açılan ayar sayfasında yalnızca **Pipeline** bölümünü doldur ve kaydet:
 
    | Alan | Değer |
    | --- | --- |
@@ -441,7 +469,14 @@ sudo cat /var/lib/jenkins/secrets/initialAdminPassword
    | Branch Specifier | `*/main` |
    | Script Path | `Jenkinsfile` |
 
-4. **Build Now** düğmesine bir kez bas. Bu ilk çalıştırma `TEST_NAME veya SCENARIO_B64 geçersiz.` yazıp **başarısız olur, bu beklenen sonuçtur**: işin parametrelerini tanımlar.
+   Betik yapıştırman gerekmez. Jenkins betiği her testte depodaki [Jenkinsfile](Jenkinsfile) dosyasından okur, panelin kodunu da aynı depodan alır. Bu yüzden **Pipeline script** seçeneğini kullanma, o seçenekle testler hata verir.
+
+4. **Build Now** düğmesine bir kez bas. Bu ilk çalıştırma `TEST_NAME veya SCENARIO_B64 geçersiz.` yazıp **başarısız olur, bu beklenen sonuçtur**: işin kalan ayarlarını tanımlar.
+5. İşin **Configure** sayfasını aç ve şunların kendiliğinden geldiğini gör. Hiçbirini elle girme:
+   - **This project is parameterized** (Bu projeyi parametrik hale getir) işaretli ve altında yedi parametre var: `TEST_NAME`, `SCENARIO_B64`, `RUN_ID`, `RUN_OWNER`, `SOURCE_DIR`, `RUN_KIND`, `BACKEND_CREDENTIAL_ID`. Değerlerini her testte panel gönderir.
+   - **Discard old builds** (Eski yapılandırmalardan kurtul) işaretli. Jenkins son 200 build'in kaydını ve son 50 build'in dosyalarını tutar.
+
+   **Triggers** bölümü boş kalır, testleri panel başlatır.
 
 ### 9.5. Agent'lar
 
@@ -519,7 +554,7 @@ sudo systemctl restart gateway-testsuite
 
 7. bölümdeki testi panelden yeniden çalıştır. İlk koşu daha uzun sürer, çünkü agent paketleri ve Chromium'u indirir. Test Jenkins'te `gateway-browser` üzerinde görünmeli, sonucu ve videosu panele gelmeli.
 
-Paneldeki Jenkins bağlantıları `127.0.0.1:8080` adresini kullanır ve yalnızca tünel açıkken çalışır. Ekip build kayıtlarına bakacaksa Jenkins'i ayrı bir alan adıyla yayınla ([Jenkins'in Nginx yönergesi](https://www.jenkins.io/doc/book/system-administration/reverse-proxy-configuration-with-jenkins/reverse-proxy-configuration-nginx/)), sonra hem Jenkins URL ayarını hem `JENKINS_JOB_URL` değerini o adrese çevir.
+Paneldeki Jenkins bağlantıları `127.0.0.1:8080` adresini kullanır ve yalnızca tünel açıkken çalışır. Sonuçlar, ekran görüntüleri ve videolar panelde de görünür, bu yüzden çoğu ekibe bu yeter. Build kayıtlarına tünelsiz bakılacaksa Jenkins'i ayrı bir alan adıyla yayınla ([Jenkins'in Nginx yönergesi](https://www.jenkins.io/doc/book/system-administration/reverse-proxy-configuration-with-jenkins/reverse-proxy-configuration-nginx/)), sonra hem Jenkins URL ayarını (**Manage Jenkins → System**) hem `JENKINS_JOB_URL` değerini o adrese çevir. Bu adresi yalnızca şirket ağına ya da VPN'e aç ve önce [9.8'i](#98-hesaplar-ve-güvenlik) oku.
 
 ### 9.7. API testlerinin gizli değerleri
 
@@ -528,6 +563,68 @@ Jenkins kullanılırken, panelde gizli işaretlenen ortam değişkenlerinin değ
 1. Panelde **Backend → Ortamlar** sayfasında ortamı aç ve `gts-backend-` ile başlayan kimliği kopyala.
 2. Jenkins'te **Manage Jenkins → Credentials → System → Global** sayfasında **Add Credentials** düğmesine bas, **Secret text** seç ve **Next** de.
 3. **ID** alanına kopyaladığın kimliği yaz. **Secret** alanına değişken adlarını ve değerlerini JSON olarak yaz, örneğin `{"api_key":"…","password":"…"}`. **Create** ile kaydet.
+
+### 9.8. Hesaplar ve güvenlik
+
+Önceki adımlar Jenkins'i dışarıya kapalı kurar: yalnızca makinenin içinden dinler, kendi kullanıcısıyla test çalıştırmaz, agent'lar yetkisi sınırlı kullanıcılarla çalışır. Kurulum bitince **Manage Jenkins → Security** sayfasını aç ve şunları kontrol et:
+
+| Ayar | Olması gereken |
+| --- | --- |
+| Security Realm | **Jenkins' own user database** seçili, **Allow users to sign up** işaretsiz. Kimse kendi kendine hesap açamaz. |
+| Authorization | **Matrix-based security** seçili. **Anonymous** ve **Authenticated Users** satırlarında yetki yok. |
+| TCP port for inbound agents | **Disable**. Agent'lar bu port olmadan bağlanır. |
+| CSRF Protection | **Default Crumb Issuer** |
+| Content Security Policy | **Enforce Content Security Policy** işaretli. Kutu görünmüyorsa **Manage Jenkins** sayfasındaki CSP uyarısında **Learn more**, sonra **Go to configuration** seç, kutuyu işaretle ve kaydet. |
+
+#### Ekipten birine hesap aç
+
+Testler panelden çalıştırılır, sonuçlar da orada görünür. Jenkins hesabı yalnızca Jenkins'i yönetecek ya da build kayıtlarına bakacak kişiye gerekir.
+
+1. **Manage Jenkins → Users → Create User** ile hesabı geçici bir parolayla oluştur. Kişi ilk girişinde parolasını kullanıcı menüsündeki **Security** sayfasından değiştirsin.
+2. **Manage Jenkins → Security → Authorization** altında **Add user** ile ekle, yetkisine tıkla ve kaydet:
+
+   | Kişi | Yetki |
+   | --- | --- |
+   | Build kayıtlarına bakacak | **Overall / Read**, **Job / Read** |
+   | Jenkins'i yönetecek | **Overall / Administer** |
+
+3. Kişi Jenkins'e 9.2'deki tünelle ulaşır, bu yüzden sunucuda SSH erişimi de olmalı.
+
+**Job / Read herkesin testini gösterir.** Panelde herkes yalnızca erişimi olan testleri görür. Jenkins'te ise bütün testler aynı işte çalışır: bu yetkiyi alan kişi herkesin test kodunu, adımlara elle yazılmış parolaları, ekran görüntülerini ve videoları okuyabilir. **Administer** yetkisi olan kişi ayrıca 9.7'deki gizli değerleri okuyabilir ve sunucuda komut çalıştırabilir. İkisini de az kişiye ver.
+
+#### Hesap kapat, token yenile
+
+- **Kişi ayrıldığında:** **Manage Jenkins → Users** sayfasında hesabını aç ve **Delete** seç. Sonra **Security → Authorization** listesindeki satırını da çöp kutusu simgesiyle sil ve kaydet. Satır kalırsa aynı adla açılan yeni bir hesap eski yetkileri alır.
+- **Panelin token'ı başkasının eline geçtiyse:** `gateway-panel` ile giriş yap, **Security** sayfasında eski token'ı **Revoke** düğmesiyle sil ve 9.3'ün üçüncü adımındaki gibi yenisini oluştur. Yenisini `.env` dosyasındaki `JENKINS_TOKEN=` satırına yaz ve paneli yeniden başlat.
+
+#### Parolanı unutursan ya da dışarıda kalırsan
+
+Bu adımlar bitene kadar Jenkins parola sormaz. Jenkins'i bir alan adıyla yayınladıysan önce o Nginx sitesini kapat.
+
+```bash
+sudo systemctl stop gateway-testsuite jenkins
+sudo sed -i 's|<useSecurity>true</useSecurity>|<useSecurity>false</useSecurity>|' /var/lib/jenkins/config.xml
+sudo systemctl start jenkins
+```
+
+1. Tüneli açıp `http://127.0.0.1:8080` adresine gir. **Manage Jenkins → Security → Security Realm** için **Jenkins' own user database** seç ve kaydet.
+2. Parolanı unuttuysan **Manage Jenkins → Users** sayfasında hesabını aç, **Security** altında yeni parolayı yaz ve kaydet.
+3. Sağ üstteki **Sign in** ile giriş yap ve 9.3'ün ikinci adımını yeniden uygula. Başka hesapların varsa onların yetkilerini de yeniden ver. Kaydedince Jenkins yine parola ister.
+4. Gizli pencerede aynı adresi aç. Giriş ekranı geliyorsa paneli başlat: `sudo systemctl start gateway-testsuite`.
+
+Hesaplar, `gateway-panel` token'ı ve test işi bu işlemden etkilenmez.
+
+#### Uyarılar ve güncelleme
+
+Jenkins uyarılarını **Manage Jenkins** sayfasının en üstünde gösterir. Bu sayfaya ayda bir bak.
+
+| Uyarı | Yapılacak |
+| --- | --- |
+| Warnings have been published… (kırmızı) | Kurulu sürümde bilinen bir güvenlik açığı var. Jenkins'i ya da adı yazan eklentiyi bekletmeden güncelle. |
+| New version of Jenkins… | Jenkins'i [14. bölümdeki](#14-güncelleme) gibi güncelle. |
+| Java 21 end of life in Jenkins | İlk günden görünür, hemen bir şey yapman gerekmez. Jenkins'in Java 21 desteği Eylül 2027'de bitiyor. O tarihten önce `sudo apt-get install -y openjdk-25-jre` ile Java 25'i kur, `java -version` 25 gösterince Jenkins'i ve agent'ları yeniden başlat. |
+
+Eklentileri çalışan test yokken güncelle: **Manage Jenkins → Plugins → Updates** sayfasında hepsini seç, **Update** düğmesine bas ve açılan sayfada **Restart Jenkins when installation is complete and no jobs are running** kutusunu işaretle.
 
 ## 10. Ekibi ekle
 
@@ -725,7 +822,7 @@ sudo systemctl restart gateway-testsuite
 
 Jenkins işi `main` dalında kalır, bu yüzden sorunlu değişikliği GitHub'da da geri al. Sonraki güncellemeden önce `sudo -H -u gts git -C /srv/gateway-testsuite checkout main` ile ana dala geri dön.
 
-Sistem paketlerini (Node, MongoDB, Jenkins, Nginx) düzenli olarak `sudo apt-get update && sudo apt-get upgrade` ile güncelle. Jenkins güncellenince agent dosyasını da yenile:
+Sistem paketlerini (Node, MongoDB, Jenkins, Nginx) düzenli olarak `sudo apt-get update && sudo apt-get upgrade` ile güncelle. Jenkins eklentileri ayrıca, [9.8'deki](#98-hesaplar-ve-güvenlik) gibi güncellenir. Jenkins güncellenince agent dosyasını da yenile:
 
 ```bash
 sudo curl -fsSL http://127.0.0.1:8080/jnlpJars/agent.jar -o /opt/gateway-agent/agent.jar
@@ -748,7 +845,9 @@ sudo systemctl restart 'gateway-agent@*'
 | `Executable doesn't exist` | Chromium inmemiş: `sudo -H -u gts bash -c 'cd /srv/gateway-testsuite && npx playwright install chromium ffmpeg'` |
 | `error while loading shared libraries` | Chromium'un sistem kitaplıkları eksik. 4. bölümdeki `install-deps` komutunu çalıştır. |
 | "Python ve Go testleri Jenkins agent üzerinde çalışır." | `RUNNER_MODE=local`. Bu diller için Jenkins gerekir. |
-| "Jenkins işi başlatılamadı." | Jenkins kapalı, `JENKINS_TOKEN` yanlış ya da süresi dolmuş, işin adı farklı ya da `gateway-panel` hesabının yetkisi eksik (9.3). |
+| "Jenkins işi başlatılamadı." | Jenkins kapalı, `JENKINS_TOKEN` yanlış ya da süresi dolmuş, işin adı farklı, `gateway-panel` hesabının yetkisi eksik (9.3) ya da ilk **Build Now** atlanmış (9.4). |
+| Jenkins parolası unutuldu ya da girişten sonra "Access Denied" yazıyor | "Access Denied" hesabın yetki listesinde olmadığını gösterir, başka bir yönetici 9.3'teki gibi eklesin. Girebilen yönetici kalmadıysa [9.8'deki](#98-hesaplar-ve-güvenlik) geri dönüş adımlarını uygula. |
+| Jenkins'te "'checkout scm' is only available when using…" | İşin **Definition** alanında **Pipeline script** seçili. **Pipeline script from SCM** yap (9.4). |
 | "Jenkins correlation URL must use the configured Jenkins origin" | Jenkins URL ayarı ile `JENKINS_JOB_URL` aynı adresle başlamıyor (9.2). |
 | "Jenkins testi başlatamadan durdu. Build kaydını kontrol et." | Agent paketleri ya da Chromium'u indirememiş veya sistem kitaplıkları eksik. Console Output son satırlarda sebebi yazar. |
 | "Jenkins bu koşuya ait geçerli bir Backend sonucu döndürmedi. Build kaydını kontrol et." | Console Output'ta `Could not find credentials entry with ID 'gts-backend-…'` varsa o ortamın gizli değerleri Jenkins'te yok (9.7). |
@@ -763,6 +862,7 @@ sudo systemctl restart 'gateway-agent@*'
 - [ ] `https://test.sirket.com` açılıyor, `http://` adresi ona yönleniyor.
 - [ ] `ALLOW_REGISTRATION=false`.
 - [ ] Panelden başlatılan bir tarayıcı testi ve bir API testi Jenkins'te geçti.
+- [ ] Jenkins gizli pencerede giriş ekranı istiyor ve [9.8'deki](#98-hesaplar-ve-güvenlik) ayarlar yerinde.
 - [ ] **AdminGateway** ile giriş yapılabiliyor ve izin verilen biri tarayıcı kaydı yapabildi.
 - [ ] `sudo gts-yedek` çalışıyor, yedek başka bir yere kopyalanıyor ve geri yükleme bir kez denendi.
 - [ ] Makine `sudo reboot` ile yeniden başlatıldı ve panel kendiliğinden açıldı.
