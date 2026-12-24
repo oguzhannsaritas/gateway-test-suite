@@ -1,23 +1,32 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-const api = `http://127.0.0.1:${process.env.PORT || 5003}`;
+// The .env file the API reads; a value set in the shell wins.
+const env = loadEnv('development', process.cwd(), '');
+const api = `http://127.0.0.1:${env.PORT || 5003}`;
+
+// Runs stay open for the whole test; the proxy must not time them out.
+// xfwd tells the API who is really calling: it treats other computers differently.
+const proxy = { '/api': { target: api, timeout: 0, proxyTimeout: 0, xfwd: true } };
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    host: process.env.VITE_HOST || '127.0.0.1',
+    host: env.VITE_HOST || '127.0.0.1',
     port: 5173,
     strictPort: true,
-    // Runs stay open for the whole test; the proxy must not time them out.
-    proxy: { '/api': { target: api, timeout: 0, proxyTimeout: 0 } },
+    // Vite refuses unknown host names; a tunnel to the panel is listed in .env.
+    allowedHosts: (env.VITE_ALLOWED_HOSTS || '').split(',').map((host) => host.trim()).filter(Boolean),
+    // Without this list the dev server hands out any project file without a login, server/data included.
+    fs: { allow: ['index.html', 'src', 'shared', 'public', 'tokens.css', 'node_modules'] },
+    proxy,
   },
   preview: {
-    host: process.env.VITE_HOST || '127.0.0.1',
+    host: env.VITE_HOST || '127.0.0.1',
     port: 4173,
     strictPort: true,
-    proxy: { '/api': { target: api, timeout: 0, proxyTimeout: 0 } },
+    proxy,
   },
   build: {
     // The API serves dist/ publicly; source maps would publish the whole source.

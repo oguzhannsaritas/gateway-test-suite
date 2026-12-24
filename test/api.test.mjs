@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -86,7 +87,8 @@ describe('HTTP API', () => {
       systemAdminPasswordHash: await hashPassword(systemPassword),
       recorders: { forUser: () => ({ status: () => ({ running: false }) }), stopAll: async () => {} },
     });
-    const server = app.listen(0);
+    const server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
     base = `http://127.0.0.1:${server.address().port}`;
     call = async (method, url, { body, token, workspace } = {}) => {
       const response = await fetch(base + url, {
@@ -104,7 +106,7 @@ describe('HTTP API', () => {
     })).json;
     context.after(async () => {
       await new Promise((resolve) => server.close(resolve));
-      await fs.rm(rootDir, { recursive: true, force: true });
+      await fs.rm(rootDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     });
   });
 
@@ -120,14 +122,18 @@ describe('HTTP API', () => {
   it('allows exactly the configured system admin to inspect and change explicitly selected workspaces', async () => {
     const alice = await register('alice', { systemAdmin: true, role: 'admin' });
     const bob = await register('bob');
-    const reserved = await call('POST', '/api/auth/register', { body: { username: 'Admin Gateway', password: systemPassword } });
-    assert.equal(reserved.json.code, 'USERNAME_RESERVED');
+    for (const username of ['AdminGateway', 'Admin Gateway', 'admin-gateway', 'ADMİN.GATEWAY']) {
+      const reserved = await call('POST', '/api/auth/register', { body: { username, password: systemPassword } });
+      assert.equal(reserved.json.code, 'USERNAME_RESERVED', username);
+    }
     assert.equal((await call('GET', '/api/admin/directory', { token: alice.token })).status, 403);
     assert.equal((await call('GET', '/api/tests', { token: alice.token, workspace: bob.workspace.id })).status, 403);
-    const bad = await call('POST', '/api/auth/login', { body: { username: 'Admin Gateway', password: 'wrong' } });
-    assert.equal(bad.status, 401);
-    const { json: admin } = await call('POST', '/api/auth/login', { body: { username: 'Admin Gateway', password: systemPassword } });
+    for (const body of [{ username: 'AdminGateway', password: 'wrong' }, { username: 'Admin Gateway', password: systemPassword }]) {
+      assert.equal((await call('POST', '/api/auth/login', { body })).status, 401, body.username);
+    }
+    const { json: admin } = await call('POST', '/api/auth/login', { body: { username: 'AdminGateway', password: systemPassword } });
     const { token } = admin;
+    assert.deepEqual([admin.user.username, admin.user.displayName], ['admingateway', 'AdminGateway']);
     assert.equal(admin.permissions.systemAdmin, true);
     assert.equal((await call('GET', '/api/auth/me', { token })).json.permissions.systemAdmin, true);
     assert.equal((await call('GET', '/api/tests', { token })).json.code, 'ADMIN_WORKSPACE_REQUIRED');
@@ -375,9 +381,10 @@ describe('HTTP API', () => {
   });
 
   it('reserves the platform display name and limits guesses per account across clients', async () => {
-    const reserved = await call('POST', '/api/auth/register', { body: { username: 'mallory', password: 'correct-horse', displayName: 'Admin  Gateway' } });
-    assert.equal(reserved.status, 409);
-    assert.equal(reserved.json.code, 'DISPLAY_NAME_RESERVED');
+    for (const displayName of ['AdminGateway', 'Admin  Gateway', 'ADMIN GATEWAY', 'Admın_Gateway']) {
+      const reserved = await call('POST', '/api/auth/register', { body: { username: 'mallory', password: 'correct-horse', displayName } });
+      assert.deepEqual([reserved.status, reserved.json.code], [409, 'DISPLAY_NAME_RESERVED'], displayName);
+    }
 
     const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'gts-throttle-'));
     const accounts = createAccountService({ collections: createCollections({ engine: 'file', dataDir }) });
@@ -387,7 +394,7 @@ describe('HTTP API', () => {
       await assert.rejects(accounts.login({ username: 'victim', password: 'wrong-guess' }, { clientKey: `10.0.0.${attempt}` }), { code: 'INVALID_CREDENTIALS' });
     }
     await assert.rejects(accounts.login({ username: 'victim', password: 'correct-horse' }, { clientKey: '10.9.9.9' }), { code: 'LOGIN_THROTTLED' });
-    await fs.rm(dataDir, { recursive: true, force: true });
+    await fs.rm(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   });
 
   it('connects Slack per user without exposing the token and shares a run', async () => {

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { asyncRoute, httpError, requireWrite } from '../http.js';
 import { MEDIA_KINDS } from '../services/media.js';
 import { buildTrend, lastTests, mostRunTests, todayStats, trendStart } from '../services/stats.js';
+import { compareRun } from '../services/run-comparison.js';
 import { validateScenarioName } from '../utils/validation.js';
 
 const bounded = (value, fallback, max) => Math.max(1, Math.min(max, Number(value) || fallback));
@@ -24,7 +25,12 @@ export function runRoutes({ coordinator, sharing }) {
       environment: request.body && Object.hasOwn(request.body, 'environment')
         ? (request.body.environment ? String(request.body.environment) : null)
         : undefined,
-    }).catch((error) => {
+    }).catch(async (error) => {
+      if (error?.run) {
+        await request.workspace.notifications.add({
+          type: 'error', title: 'Test çalıştırılamadı', message: `${scenario.name} · ${error.message}`, runId: error.run.runId,
+        }).catch(() => {});
+      }
       if (!response.headersSent) throw error;
       // The accepted run exposes its terminal error through the status endpoint.
       return null;
@@ -32,8 +38,9 @@ export function runRoutes({ coordinator, sharing }) {
     if (!result) return;
     await request.workspace.notifications.add({
       type: result.status === 'passed' ? 'success' : 'error',
-      title: result.status === 'passed' ? 'Test başarılı' : 'Test başarısız',
-      message: `${scenario.name} ${result.status === 'passed' ? 'başarıyla tamamlandı' : 'başarısız oldu'}`,
+      title: { passed: 'Test başarılı', error: 'Test çalıştırılamadı' }[result.status] || 'Test başarısız',
+      message: result.status === 'error' ? `${scenario.name} · ${result.error}`
+        : `${scenario.name} ${result.status === 'passed' ? 'başarıyla tamamlandı' : 'başarısız oldu'}`,
       runId: result.runId,
     }).catch(() => {});
     if (!detached) response.json(result);
@@ -54,6 +61,13 @@ export function runRoutes({ coordinator, sharing }) {
     const run = await request.workspace.history.findByRunId(request.params.runId);
     if (!run) throw httpError('Koşu bulunamadı.', 404);
     response.json(run);
+  }));
+
+  router.get('/runs/:runId/compare', asyncRoute(async (request, response) => {
+    const { history } = request.workspace;
+    const run = await history.findByRunId(request.params.runId);
+    if (!run) throw httpError('Koşu bulunamadı.', 404);
+    response.json(compareRun(run, await history.before(run)));
   }));
 
   router.post('/runs/:runId/share/slack', asyncRoute(async (request, response) => {

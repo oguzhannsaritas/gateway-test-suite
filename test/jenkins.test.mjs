@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import {
@@ -461,5 +465,22 @@ describe('Jenkins service', () => {
     assert.equal(result.artifacts.manifest.files.length, 0);
     assert.equal(result.artifacts.manifest.skipped[0].reason, 'artifact-retrieval-failed');
     assert.match(result.artifacts.manifest.error, /artifact store unavailable/u);
+  });
+});
+
+describe('Jenkinsfile', () => {
+  // Jenkins leaves parameters with an empty value out of the shell environment.
+  it('prepares a workspace checked out from SCM, where no source folder is sent', () => {
+    const jenkinsfile = readFileSync(new URL('../Jenkinsfile', import.meta.url), 'utf8');
+    const script = jenkinsfile.match(/def prepareWorkspace\(\)[\s\S]*?sh '''([\s\S]*?)'''/u)[1];
+    const workspace = mkdtempSync(path.join(tmpdir(), 'gts-jenkinsfile-'));
+    try {
+      mkdirSync(path.join(workspace, 'screenshots'));
+      const result = spawnSync('/bin/sh', ['-c', script], { cwd: workspace, env: { PATH: process.env.PATH }, encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(existsSync(path.join(workspace, 'screenshots')), false);
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+    }
   });
 });

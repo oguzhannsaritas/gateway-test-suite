@@ -3,18 +3,18 @@ import { scriptLanguage } from "../../../shared/script-languages.js";
 import { useUiPreferences } from "../ui/ui-preferences";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, CircleDashed, FilePenLine, GitBranch, Play, Plus, Save, Search, ServerCog, Slack, Trash2 } from "lucide-react";
+import { Ban, ChevronDown, CircleDashed, FilePenLine, GitBranch, Play, Plus, Save, Search, ServerCog, Slack, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "../ui/button";
 import { Select } from "../ui/select";
-import InfoTip from "../ui/info-tip";
 import * as api from "../../lib/api";
 import { formatDuration, getErrorMessage } from "../../lib/utils";
 import { useAuth } from "../account/auth-context";
 import ShareSlackModal from "../account/share-slack-modal";
 import { ResultList, StatusPill } from "./request-result";
-
-const EMPTY_AUTOMATION = { branches: [], slack: { enabled: false, logs: false, screenshots: false, videos: false } };
+import { EMPTY_AUTOMATION, GitHubTrigger, automationDraft, automationProblem, automationSavedMessage } from "../automation/github-trigger";
+import { NotifyButton, NotifySettings } from "../automation/notify-settings";
+import RunComparison from "../automation/run-comparison";
 
 /** The backend team's saved API tests: run them and automate them. */
 export default function BackendTestsPage() {
@@ -103,7 +103,7 @@ export default function BackendTestsPage() {
     try {
       const scenario = await api.getTestScenario(name);
       if (ticket !== automationRequest.current) return;
-      setAutomation({ branches: scenario.automation?.branches || [], slack: { ...EMPTY_AUTOMATION.slack, ...(scenario.automation?.slack || {}) } });
+      setAutomation(automationDraft(scenario.automation));
       setAutomationStatus("ready");
     } catch (error) {
       if (ticket !== automationRequest.current) return;
@@ -153,18 +153,21 @@ export default function BackendTestsPage() {
   };
 
   const saveAutomation = async (name) => {
+    const problem = automationProblem(automation);
+    if (problem) return toast.error(problem);
     setSaving(true);
     try {
       await api.saveTestAutomation(name, automation);
       setTests((current) => current.map((test) => (test.name === name ? { ...test, automated: automation.branches.length > 0 } : test)));
-      toast.success(automation.branches.length ? `${name}, ${automation.branches.join(", ")} güncellendiğinde kendiliğinden çalışacak.` : `${name} için otomatik çalıştırma kapatıldı.`);
+      toast.success(automationSavedMessage(name, automation));
     } catch (error) { toast.error(getErrorMessage(error, "Otomasyon ayarı kaydedilemedi.")); }
     finally { setSaving(false); }
+    return undefined;
   };
+  const patchTest = (name, changes) => setTests((current) => current.map((item) => (item.name === name ? { ...item, ...changes } : item)));
 
   const github = connections?.github;
   const slack = connections?.slack;
-  const branchOptions = [...new Set([...branches, ...automation.branches])];
 
   return (
     <div className="be-page">
@@ -216,6 +219,7 @@ export default function BackendTestsPage() {
                       <div className="be-row__env" title="Bu koşunun hangi ortamda çalışacağını seç. Testin kayıtlı varsayılanını değiştirmez."><Select value={envChoice[test.name] ?? test.environment ?? ""} onValueChange={(value) => setEnvChoice((current) => ({ ...current, [test.name]: value }))} options={environmentOptions} ariaLabel={`${test.name} ortamı`} /></div>
                       <div className="tests-row__actions">
                         <Link className="button button--ghost button--sm" to={`/backend/edit?name=${encodeURIComponent(test.name)}`}><span><FilePenLine aria-hidden="true" size={14} /> Düzenle</span></Link>
+                        <NotifyButton test={test} slackConnected={Boolean(slack?.connected)} canWrite={canWrite} onSaved={(notify) => patchTest(test.name, { notify })} />
                         {canWrite ? <Button size="sm" variant="soft" loading={busy} onClick={() => run(test)}><Play size={14} /> Çalıştır</Button> : null}
                       </div>
                     </div>
@@ -231,39 +235,21 @@ export default function BackendTestsPage() {
                               <strong>{result ? "Bu koşu" : "Son koşu"} <small>{date((result || last).startedAt, { second: "2-digit" })} · {formatDuration(new Date((result || last).finishedAt) - new Date((result || last).startedAt))}{(result || last).environment?.name ? ` · ${(result || last).environment.name}` : ""}{(result || last).trigger?.type === "schedule" ? ` · Schedule · ${(result || last).trigger.intervalHours} saatte bir` : ""}{(result || last).trigger?.type === "github" ? ` · ${(result || last).trigger.branch}@${String((result || last).trigger.sha).slice(0, 7)}` : ""}</small></strong>
                               <Button size="sm" variant="ghost" onClick={() => setShareRun(result || last)}><Slack size={14} /> Slack’e gönder</Button>
                             </div>
+                            {(result || last).status === "error" ? <p className="run-error"><Ban aria-hidden="true" size={15} /><span><b>Test çalıştırılamadı.</b> {(result || last).error}</span>{(result || last).jenkinsBuildUrl ? <a className="text-link" href={(result || last).jenkinsBuildUrl} target="_blank" rel="noreferrer">Jenkins kaydını aç</a> : null}</p> : null}
                             <ResultList steps={(result || last).steps} />
+                            <RunComparison runId={(result || last).runId} />
                           </div>
                         ) : null}
 
-                        <BackendSchedule key={test.name} test={test} canWrite={canWrite} onSaved={(schedule) => setTests((current) => current.map((item) => item.name === test.name ? { ...item, schedule } : item))} />
+                        <BackendSchedule key={test.name} test={test} canWrite={canWrite} onSaved={(schedule) => patchTest(test.name, { schedule })} />
 
-                        <fieldset>
-                          <legend><GitBranch aria-hidden="true" size={14} /> Otomatik çalıştırma · tetikleyici dallar <InfoTip title="Ne zaman çalışır?"><span>Seçtiğin dala yeni commit geldiğinde (ör. PR <b>develop</b>’a merge edildiğinde) bu test kendiliğinden koşar. Depo yaklaşık dakikada bir yoklanır. Tetikleyici dalın güncellenmesidir, dağıtımın bitmesi değil: dağıtım uzun sürüyorsa ilk isteğe sağlık kontrolü koyup <b>deneme sayısını</b> artırarak yeni sürümü bekletebilirsin.</span></InfoTip></legend>
-                          {github?.connected ? (
-                            branchOptions.length ? (
-                              <div className="tests-options">
-                                {branchOptions.map((branch) => <label key={branch}><input type="checkbox" disabled={!canWrite} checked={automation.branches.includes(branch)} onChange={() => setAutomation((current) => ({ ...current, branches: current.branches.includes(branch) ? current.branches.filter((item) => item !== branch) : [...current.branches, branch] }))} /><span>{branch}</span></label>)}
-                              </div>
-                            ) : <p className="account-hint">Depoda dal bulunamadı.</p>
-                          ) : <p className="account-hint">Dalları seçebilmek için <Link className="text-link" to="/connections">Bağlantılar</Link> sekmesinden backend deposunu (ör. <code>connexease/connexease-gateway-core-service</code>) bağla.</p>}
-                          {github?.connected ? <p className="account-hint">İzlenen depo: <b>{github.repository}</b></p> : null}
-                        </fieldset>
+                        <GitHubTrigger value={automation} onChange={setAutomation} github={github} branches={branches} canWrite={canWrite && automationStatus === "ready"} />
+                        {canWrite && github?.connected ? <div className="be-actions"><Button size="sm" variant="soft" loading={saving} disabled={automationStatus !== "ready"} title={automationStatus === "error" ? "Bu testin ayarları okunamadı; sayfayı yenileyip tekrar dene." : undefined} onClick={() => saveAutomation(test.name)}><Save size={14} /> Tetikleyiciyi kaydet</Button></div> : null}
 
-                        <fieldset>
-                          <legend><Slack aria-hidden="true" size={14} /> Slack · otomatik koşu bitince <InfoTip title="Slack bildirimi"><span>Dal güncellenip test kendiliğinden koştuğunda sonucu bağlı Slack kanalına gönderir. Özet her zaman gider; log seçilirse doğrulama satırları dosya olarak eklenir. Elle çalıştırdığın koşuyu “Slack’e gönder” düğmesiyle paylaşırsın.</span></InfoTip></legend>
-                          {slack?.connected ? (
-                            <>
-                              <label className="tests-switch"><input type="checkbox" disabled={!canWrite} checked={automation.slack.enabled} onChange={(event) => setAutomation((current) => ({ ...current, slack: { ...current.slack, enabled: event.target.checked } }))} /><span>Sonucu Slack’e gönder</span></label>
-                              <div className={`tests-options${automation.slack.enabled ? "" : " is-disabled"}`}>
-                                <label><input type="checkbox" disabled={!canWrite || !automation.slack.enabled} checked={automation.slack.logs} onChange={(event) => setAutomation((current) => ({ ...current, slack: { ...current.slack, logs: event.target.checked } }))} /><span>Doğrulama logunu ekle</span></label>
-                              </div>
-                            </>
-                          ) : <p className="account-hint">Slack’e göndermek için <Link className="text-link" to="/connections">Bağlantılar</Link> sekmesinden kanalını bağla.</p>}
-                        </fieldset>
+                        <NotifySettings test={test} slack={slack} canWrite={canWrite} onSaved={(notify) => patchTest(test.name, { notify })} />
 
                         {canWrite ? (
                           <div className="be-actions">
-                            <Button loading={saving} disabled={automationStatus !== "ready"} title={automationStatus === "error" ? "Bu testin ayarları okunamadı; sayfayı yenileyip tekrar dene." : undefined} onClick={() => saveAutomation(test.name)}><Save size={15} /> Otomasyonu kaydet</Button>
                             <Button variant="ghost" onClick={() => remove(test)}><Trash2 size={14} /> Testi sil</Button>
                           </div>
                         ) : null}

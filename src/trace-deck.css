@@ -1973,6 +1973,7 @@ textarea:focus-visible {
 .run-list__status.is-passed { color: var(--color-success-ink); background: var(--color-success-soft); }
 .run-list__status.is-failed { color: var(--color-error-ink); background: var(--color-error-soft); }
 .run-list__status.is-running { color: var(--color-accent-strong); background: var(--color-accent-soft); }
+.run-list__status.is-error { color: var(--color-warning-ink); background: var(--color-warning-soft); }
 
 .run-list__main {
   min-width: 0;
@@ -2004,6 +2005,7 @@ textarea:focus-visible {
 .status-word.is-passed { color: var(--color-success-ink); }
 .status-word.is-failed { color: var(--color-error-ink); }
 .status-word.is-running { color: var(--color-accent-strong); }
+.status-word.is-error { color: var(--color-warning-ink); }
 
 .run-detail {
   overflow: hidden;
@@ -3372,6 +3374,11 @@ textarea:focus-visible {
   background: var(--color-error-soft);
 }
 
+.result-summary.is-error .result-summary__mark {
+  color: var(--color-warning-ink);
+  background: var(--color-warning-soft);
+}
+
 .result-summary > div:nth-child(2) {
   min-width: 0;
 }
@@ -3765,7 +3772,7 @@ textarea:focus-visible {
 /* Results archive */
 .results-archive-summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-xs);
   color: var(--color-ink);
 }
@@ -3813,7 +3820,8 @@ textarea:focus-visible {
 
 .results-archive-summary button.is-passed span::before { background: var(--color-success); }
 .results-archive-summary button.is-failed span::before { background: var(--color-error); }
-.results-archive-summary button.is-running span::before { background: var(--color-warning); }
+.results-archive-summary button.is-error span::before { background: var(--color-warning); }
+.results-archive-summary button.is-running span::before { background: var(--color-accent); }
 
 .results-archive-summary button strong {
   color: var(--color-ink);
@@ -3944,6 +3952,7 @@ textarea:focus-visible {
 .result-status.is-passed { color: var(--color-success-ink); background: var(--color-success-soft); }
 .result-status.is-failed { color: var(--color-error-ink); background: var(--color-error-soft); }
 .result-status.is-running { color: var(--color-accent-strong); background: var(--color-accent-soft); }
+.result-status.is-error { color: var(--color-warning-ink); background: var(--color-warning-soft); }
 
 .result-expand {
   width: 2.75rem;

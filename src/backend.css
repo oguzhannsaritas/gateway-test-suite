@@ -18,7 +18,7 @@
 .be-status { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 0.3rem; padding: 0.3rem 0.6rem; color: var(--color-muted); font: 500 var(--text-xs)/1 var(--font-body); white-space: nowrap; background: var(--color-paper-3); border-radius: var(--radius-pill); }
 .be-status.is-passed { color: var(--color-success-ink); background: var(--color-success-soft); }
 .be-status.is-failed { color: var(--color-error-ink); background: var(--color-error-soft); }
-.be-status.is-skipped { color: var(--color-warning-ink); background: var(--color-warning-soft); }
+.be-status.is-skipped, .be-status.is-error { color: var(--color-warning-ink); background: var(--color-warning-soft); }
 .be-status.is-running { color: var(--color-accent-strong); background: var(--color-accent-soft); }
 .be-method { font: 600 0.6875rem/1 var(--font-outlier); letter-spacing: 0.02em; color: var(--color-neutral); }
 .be-method.is-get { color: var(--color-success-ink); }

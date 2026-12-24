@@ -32,7 +32,7 @@ export function createScenarioStore({ scenarios }) {
   }
 
   async function save(input, { author } = {}) {
-    const { automation, schedule, ...definition } = input || {};
+    const { automation, schedule, notify, ...definition } = input || {};
     const now = new Date().toISOString();
     const scenario = validateScenario({
       ...definition,
@@ -44,7 +44,7 @@ export function createScenarioStore({ scenarios }) {
       updatedAt: now,
       ...(author ? { author, updatedByUser: author } : {}),
     });
-    return scenarios.upsertKeeping({ name: scenario.name }, scenario, ['createdAt', 'author', 'schedule', 'automation']);
+    return scenarios.upsertKeeping({ name: scenario.name }, scenario, ['createdAt', 'author', 'schedule', 'automation', 'notify']);
   }
 
   const list = () => scenarios.find({}, { sort: { name: 1 } });
@@ -62,6 +62,12 @@ export function createScenarioStore({ scenarios }) {
     return { ...scenario, automation };
   }
 
+  async function setNotify(input, notify) {
+    const scenario = await get(input);
+    await scenarios.patch({ name: scenario.name }, { notify });
+    return { ...scenario, notify };
+  }
+
   async function setSchedule(input, schedule) {
     const scenario = await get(input);
     if (scenario.type !== 'backend') throw new ValidationError('Zamanlama yalnızca backend testleri için kullanılabilir.');
@@ -69,7 +75,7 @@ export function createScenarioStore({ scenarios }) {
     return { ...scenario, schedule };
   }
 
-  return { save, get, list, remove, setAutomation, setSchedule };
+  return { save, get, list, remove, setAutomation, setSchedule, setNotify };
 }
 
 /** Live recorder buffer of one user: the steps captured by the open recorder browser. */

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -117,7 +118,8 @@ describe('GitHub-triggered automation', () => {
         branchHead: async ({ branch }) => ({ sha: heads[branch], message: 'deploy' }),
       },
     });
-    const server = app.listen(0);
+    const server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
     context.after(async () => {
       await new Promise((resolve) => server.close(resolve));
       await fs.rm(rootDir, { recursive: true, force: true });

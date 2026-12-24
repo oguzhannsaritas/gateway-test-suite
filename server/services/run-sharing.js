@@ -65,7 +65,7 @@ export function createRunSharing({ accounts, slack, secretBox }) {
   async function notifyAfterRun({ identity, workspace, run }) {
     const connection = await connectionOf(identity.userId);
     const policy = connection?.autoNotify || 'off';
-    if (policy === 'off' || (policy === 'failed' && run.status !== 'failed')) return null;
+    if (policy === 'off' || (policy === 'failed' && run.status === 'passed')) return null;
     return share({
       identity,
       workspace,

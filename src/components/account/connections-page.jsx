@@ -9,7 +9,7 @@ import { getErrorMessage } from "../../lib/utils";
 
 const NOTIFY_OPTIONS = [
   { value: "off", label: "Kapalı · yalnızca ben gönderince" },
-  { value: "failed", label: "Yalnızca başarısız koşularda" },
+  { value: "failed", label: "Yalnızca sorun olan koşularda" },
   { value: "all", label: "Her koşudan sonra" },
 ];
 
@@ -95,7 +95,7 @@ export default function ConnectionsPage() {
         <form className="connection-form" onSubmit={save}>
           <label className="field field--wide"><span>Bot User OAuth Token</span><input type="password" autoComplete="off" value={form.botToken} onChange={(event) => setForm((current) => ({ ...current, botToken: event.target.value }))} placeholder={slack?.connected ? "Kayıtlı token korunuyor · değiştirmek için yenisini yapıştır" : "xoxb-…"} required={!slack?.connected} /></label>
           <label className="field"><span>Kanal kimliği</span><input value={form.channelId} onChange={(event) => setForm((current) => ({ ...current, channelId: event.target.value }))} placeholder="C0123ABCD" required spellCheck="false" /></label>
-          <label className="field"><span>Otomatik bildirim</span><Select value={form.autoNotify} onValueChange={(autoNotify) => setForm((current) => ({ ...current, autoNotify }))} options={NOTIFY_OPTIONS} ariaLabel="Otomatik bildirim" /></label>
+          <label className="field"><span>Elle başlattığın koşularda bildirim</span><Select value={form.autoNotify} onValueChange={(autoNotify) => setForm((current) => ({ ...current, autoNotify }))} options={NOTIFY_OPTIONS} ariaLabel="Elle başlattığın koşularda bildirim" /></label>
           <div className="connection-form__actions">
             <Button type="submit" loading={busy === "save"}>{slack?.connected ? "Değişiklikleri kaydet" : "Slack'i bağla"}</Button>
             {slack?.connected ? (
@@ -114,7 +114,7 @@ export default function ConnectionsPage() {
         <header>
           <span className="connection-logo is-github"><Github aria-hidden="true" size={20} /></span>
           <div>
-            <h2>GitHub <InfoTip title="GitHub bağlantısı nasıl kurulur?"><span>1) GitHub’da <b>Settings → Developer settings → Personal access tokens → Fine-grained tokens</b> ile bir token oluştur. 2) Yalnızca izlemek istediğin depoyu seç ve <b>Contents: Read-only</b> izni ver. 3) Token’ı ve depoyu <code>sahip/depo-adi</code> biçiminde buraya yaz. Sonra <b>Testler</b> sekmesinden hangi testin hangi dalda çalışacağını seç.</span></InfoTip></h2>
+            <h2>GitHub <InfoTip title="GitHub bağlantısı nasıl kurulur?"><span>1) GitHub’da <b>Settings → Developer settings → Personal access tokens → Fine-grained tokens</b> ile bir token oluştur. 2) Yalnızca izlemek istediğin depoyu seç ve <b>Contents: Read-only</b> izni ver; testi GitHub Actions’a bağlayacaksan <b>Actions: Read-only</b> iznini de ekle. 3) Token’ı ve depoyu <code>sahip/depo-adi</code> biçiminde buraya yaz. Sonra <b>Testler</b> sekmesinden hangi testin hangi dalda çalışacağını seç.</span></InfoTip></h2>
             <p>Depondaki bir dal güncellendiğinde (ör. develop ya da master) seçtiğin testler kendiliğinden çalışır.</p>
           </div>
           {github?.connected ? <span className="connection-state is-on"><CheckCircle2 aria-hidden="true" size={14} /> Bağlı</span> : <span className="connection-state">Bağlı değil</span>}

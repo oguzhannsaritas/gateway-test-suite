@@ -13,6 +13,7 @@ export function createRecorder({
   scriptPath = defaultScript,
   spawn = nodeSpawn,
   stopTimeoutMs = 8_000,
+  unwatchedTimeoutMs = 60_000,
 } = {}) {
   let active = null;
   let starting = false;
@@ -23,7 +24,25 @@ export function createRecorder({
     if (buffer.length > 100) buffer.splice(0, buffer.length - 100);
   }
 
-  async function start({ url, language, theme } = {}) {
+  function notify(session, event) {
+    for (const listener of session.watchers) listener(event);
+  }
+
+  /** A browser shown only in the panel would run unseen once the viewer is gone. */
+  function stopWhenUnwatched(session) {
+    clearTimeout(session.unwatchedTimer);
+    if (session.view !== 'panel' || session.exited || session.watchers.size) return;
+    session.unwatchedTimer = setTimeout(() => {
+      if (active === session && !session.watchers.size) void stop().catch(() => {});
+    }, unwatchedTimeoutMs);
+    session.unwatchedTimer.unref?.();
+  }
+
+  /**
+   * `view`: 'window' opens on this machine's screen, 'panel' is shown in the panel.
+   * `remote`: used from another computer, which takes the system admin's permission.
+   */
+  async function start({ url, language, theme, view = 'window', remote = false } = {}) {
     if (active || starting) {
       const error = new Error('A recorder session is already running');
       error.statusCode = 409;
@@ -41,6 +60,7 @@ export function createRecorder({
       env: {
         ...process.env,
         RECORDER_HEADLESS: 'false',
+        RECORDER_VIEW: view,
         RECORDER_LANGUAGE: language === 'en' ? 'en' : 'tr',
         RECORDER_THEME: theme === 'dark' ? 'dark' : 'light',
       },
@@ -53,6 +73,12 @@ export function createRecorder({
     const session = {
       child,
       target,
+      view,
+      remote,
+      watchers: new Set(),
+      unwatchedTimer: null,
+      frame: null,
+      screen: null,
       startedAt: new Date().toISOString(),
       stdout,
       stderr,
@@ -77,6 +103,7 @@ export function createRecorder({
           session.inFlightLiveSteps = steps;
           await liveStore.writeLive(steps);
           session.inFlightLiveSteps = null;
+          notify(session, { type: 'changed' });
         }
       })().catch((error) => {
         // Keep the last unsaved snapshot available for the next recorder event
@@ -96,6 +123,21 @@ export function createRecorder({
     child.on('message', (message) => {
       if (message?.type === 'recorder:state' && typeof message.paused === 'boolean') {
         session.paused = message.paused;
+        notify(session, { type: 'changed' });
+        return;
+      }
+      if (message?.type === 'recorder:frame') {
+        session.frame = Buffer.from(message.data, 'base64');
+        notify(session, { type: 'frame', frame: session.frame });
+        return;
+      }
+      if (message?.type === 'recorder:screen') {
+        session.screen = message.screen;
+        notify(session, { type: 'screen', screen: session.screen });
+        return;
+      }
+      if (message?.type === 'recorder:notice') {
+        notify(session, { type: 'notice', message: message.message });
         return;
       }
       if (message?.type !== 'recorder:live-steps' || !Array.isArray(message.steps)) return;
@@ -108,8 +150,12 @@ export function createRecorder({
     });
 
     active = session;
+    stopWhenUnwatched(session);
     child.once('exit', (code, signal) => {
       session.exited = true;
+      clearTimeout(session.unwatchedTimer);
+      notify(session, { type: 'end' });
+      session.watchers.clear();
       lastExit = {
         code,
         signal,
@@ -121,7 +167,7 @@ export function createRecorder({
         lastExit.stderr = stderr.join('').slice(-8_000);
       });
     });
-    return { started: true, pid: child.pid, url: target, startedAt: active.startedAt, steps: [] };
+    return { started: true, view, pid: child.pid, url: target, startedAt: active.startedAt, steps: [] };
   }
 
   async function waitForExit(session) {
@@ -174,13 +220,38 @@ export function createRecorder({
     };
   }
 
-  function sendControl(type) {
+  function sendControl(type, details) {
     if (!active || active.exited || active.stopRequested || active.child.exitCode !== null) {
       const error = new Error('No recorder session is running');
       error.statusCode = 409;
       throw error;
     }
-    active.child.send?.({ type });
+    active.child.send?.({ type, ...details });
+  }
+
+  function requirePanelView() {
+    if (active?.view === 'panel' && !active.exited) return active;
+    const error = new Error('No recorder session is shown in the panel');
+    error.statusCode = 409;
+    throw error;
+  }
+
+  /** Follow the browser shown in the panel; returns the function that stops following. */
+  function watch(listener, { remote = false } = {}) {
+    const session = requirePanelView();
+    if (remote) session.remote = true;
+    session.watchers.add(listener);
+    clearTimeout(session.unwatchedTimer);
+    if (session.screen) listener({ type: 'screen', screen: session.screen });
+    if (session.frame) listener({ type: 'frame', frame: session.frame });
+    return () => {
+      if (session.watchers.delete(listener)) stopWhenUnwatched(session);
+    };
+  }
+
+  function input(events) {
+    requirePanelView();
+    sendControl('recorder:input', { events });
   }
 
   /**
@@ -212,13 +283,15 @@ export function createRecorder({
     return {
       running: Boolean(active),
       paused: Boolean(active?.paused),
+      view: active?.view || null,
+      remote: Boolean(active?.remote),
       pid: active?.child.pid || null,
       startedAt: active?.startedAt || null,
       lastExit,
     };
   }
 
-  return { start, pause, resume, stop, removeStep, status };
+  return { start, pause, resume, stop, removeStep, status, watch, input };
 }
 
 /**

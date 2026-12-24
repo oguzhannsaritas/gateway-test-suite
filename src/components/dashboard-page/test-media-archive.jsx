@@ -244,7 +244,7 @@ export default function TestMediaArchive() {
               <h3 className="media-tile__title" translate="no">{group.title}</h3>
               <span className="media-tile__step"><Images aria-hidden="true" size={12} /> {summary(group)}</span>
             </div>
-            <footer><time>{date(group.startedAt, { year: "numeric" })}</time><span className={`result-status is-${group.status}`}>{group.status === "passed" ? "Başarılı" : group.status === "failed" ? "Başarısız" : "Arşiv"}</span>{canWrite ? <button type="button" className="media-tile__delete" aria-label={`${group.title} koşusunun kanıtlarını sil`} onClick={() => setDeleteTargets(group.items)}><Trash2 aria-hidden="true" size={15} /></button> : null}</footer>
+            <footer><time>{date(group.startedAt, { year: "numeric" })}</time><span className={`result-status is-${group.status}`}>{group.status === "passed" ? "Başarılı" : group.status === "failed" ? "Başarısız" : group.status === "error" ? "Çalıştırılamadı" : "Arşiv"}</span>{canWrite ? <button type="button" className="media-tile__delete" aria-label={`${group.title} koşusunun kanıtlarını sil`} onClick={() => setDeleteTargets(group.items)}><Trash2 aria-hidden="true" size={15} /></button> : null}</footer>
           </article>;
         })}</div> : null}
         {!loading && !filtered.length ? <div className="media-archive-empty"><Images aria-hidden="true" size={30} /><strong>{media.length ? "Filtreyle eşleşen kanıt yok" : "Arşiv henüz boş"}</strong><span>{media.length ? "Arama metnini, tarih aralığını veya kanıt türünü değiştir." : "Ekran görüntüsü veya video üreten ilk test koşusu burada görünecek."}</span></div> : null}

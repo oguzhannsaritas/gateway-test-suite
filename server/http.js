@@ -16,6 +16,30 @@ export function bearerToken(request) {
   return String(request.get('authorization') || '').match(/^Bearer\s+(.+)$/iu)?.[1] || null;
 }
 
+const LOOPBACK = /^(?:localhost|127(?:\.\d{1,3}){3}|::1|::ffff:127(?:\.\d{1,3}){3})$/iu;
+const hostname = (host) => String(host || '').trim().replace(/:\d+$/u, '').replace(/^\[|\]$/gu, '');
+
+/**
+ * True unless the caller sits at this machine. Every hop has to be local, so a
+ * tunnel or proxy (ngrok, nginx) counts as remote even though it connects from here.
+ */
+export function isRemoteRequest(request) {
+  const list = (name) => String(request.get(name) || '').split(',').map((entry) => entry.trim()).filter(Boolean);
+  return ![
+    request.socket.remoteAddress,
+    hostname(request.headers.host),
+    ...list('x-forwarded-for'),
+    ...list('x-forwarded-host').map(hostname),
+  ].every((address) => LOOPBACK.test(address || ''));
+}
+
+/**
+ * False on a server nobody sits at: a Linux machine without a display. No browser
+ * window can open there, whatever a proxy in front leaves out about the caller.
+ */
+export const machineHasScreen = (env = process.env, platform = process.platform) =>
+  platform !== 'linux' || Boolean(env.DISPLAY || env.WAYLAND_DISPLAY);
+
 /** Resolve the session and attach the caller's identity and workspace stores. */
 export function requireSession({ accounts, workspaces }) {
   return asyncRoute(async (request, response, next) => {

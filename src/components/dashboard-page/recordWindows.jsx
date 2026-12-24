@@ -7,6 +7,7 @@ import { createId, getErrorMessage } from "../../lib/utils";
 import { pauseRecording, removeLiveStep, resumeRecording, saveTest, startRecording, stopRecording, getRecorder } from "../../lib/api";
 import TestPanel from "./testPanel";
 import RecordStepComposer from "./recordStepComposer";
+import RecorderScreen from "./recorder-screen";
 
 import { normalizeLiveStep, recordedE2EStep } from "../../lib/recorded-steps";
 import { applyStepPatch, mergeRecordedStep } from "../../lib/step-editing";
@@ -17,11 +18,14 @@ export default function RecordWindows() {
   const [name, setName] = useState("");
   const [recording, setRecording] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [inPanel, setInPanel] = useState(false);
+  const [allowed, setAllowed] = useState(true);
   const [busy, setBusy] = useState(false);
   const [steps, setSteps] = useState([]);
   const requestRef = useRef(0);
   const recordingRef = useRef(false);
   const mountedRef = useRef(true);
+  const actionsRef = useRef(null);
   const ignoredRecordedIdsRef = useRef(new Set());
   const editedStepsRef = useRef(new Map());
 
@@ -55,6 +59,8 @@ export default function RecordWindows() {
       recordingRef.current = running;
       setRecording(running);
       setPaused(running && Boolean(recorder.paused));
+      setInPanel(running && recorder.view === "panel");
+      setAllowed(recorder.allowed !== false);
       applyLiveSteps(recorder.steps);
     } catch {
       // A transient poll failure should not clear steps already captured.
@@ -77,22 +83,29 @@ export default function RecordWindows() {
   useEffect(() => {
     if (!recording || busy) return undefined;
     let active = true;
-    let timer = window.setTimeout(tick, 350);
+    // Shown in the panel, the browser itself reports every change; this is only the safety net.
+    const pause = inPanel ? 5_000 : 350;
+    let timer = window.setTimeout(tick, pause);
     async function tick() {
       await poll();
-      if (active) timer = window.setTimeout(tick, 350);
+      if (active) timer = window.setTimeout(tick, pause);
     }
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [recording, busy, poll]);
+  }, [recording, busy, inPanel, poll]);
+
+  // The browser opens below the controls: bring it into view and keep pause and stop next to it.
+  useEffect(() => {
+    if (recording && inPanel) actionsRef.current?.scrollIntoView({ block: "start" });
+  }, [recording, inPanel]);
 
   const start = async () => {
     requestRef.current += 1;
     setBusy(true);
     try {
-      await startRecording(url.trim(), { language, theme: resolvedTheme });
+      const started = await startRecording(url.trim(), { language, theme: resolvedTheme });
       if (!mountedRef.current) {
         void stopRecording().catch(() => {});
         return;
@@ -102,6 +115,7 @@ export default function RecordWindows() {
       editedStepsRef.current.clear();
       recordingRef.current = true;
       setRecording(true);
+      setInPanel(started.view === "panel");
       setPaused(false);
     } catch (error) {
       toast.error(getErrorMessage(error, "Recorder başlatılamadı. Backend ve Playwright motorunu kontrol et."));
@@ -186,7 +200,7 @@ export default function RecordWindows() {
         if (step.planKind === "speed" || step.planKind === "stress") return { id: step.id, kind: step.planKind, config: step.config };
         return { id: step.id, kind: "e2e", step: recordedE2EStep(step) };
       });
-      const result = await saveTest({ name: name.trim(), type: "mixed", createdBy: "recorder", baseUrl: url, flow });
+      await saveTest({ name: name.trim(), type: "mixed", createdBy: "recorder", baseUrl: url, flow });
       toast.success("Tarayıcı kaydı test senaryosuna dönüştürüldü.");
       setName("");
     } catch (error) { toast.error(getErrorMessage(error, "Kayıt kaydedilemedi.")); }
@@ -217,9 +231,9 @@ export default function RecordWindows() {
       <section className={`recorder-deck ${recording ? "is-recording" : ""} ${paused ? "is-paused" : ""}`}>
         <div className="recorder-deck__copy">
           <label className="recorder-url"><span>Başlangıç adresi</span><input value={url} onChange={(event) => setUrl(event.target.value)} disabled={recording} /></label>
-          <div className="recorder-actions">
+          <div className="recorder-actions" ref={actionsRef}>
             {!recording ? (
-              <Button onClick={start} loading={busy}><Circle size={13} fill="currentColor" /> Kaydı başlat</Button>
+              <Button onClick={start} loading={busy} disabled={!allowed}><Circle size={13} fill="currentColor" /> Kaydı başlat</Button>
             ) : (
               <>
                 {paused ? <Button onClick={resume} loading={busy}><Play size={14} fill="currentColor" /> Kayıt işlemine devam et</Button> : <Button variant="ghost-light" onClick={pause} loading={busy}><Pause size={14} fill="currentColor" /> Kaydı duraklat</Button>}
@@ -228,6 +242,7 @@ export default function RecordWindows() {
             )}
             <Button variant="ghost-light" onClick={loadDemo} disabled={recording}><Wand2 size={15} /> Örnek yükle</Button>
           </div>
+          {allowed ? null : <p className="account-hint" role="status">Panele başka bir bilgisayardan bağlısın. Buradan kayıt yapabilmen için sistem yöneticisinin Hesap yönetimi sayfasında sana “Uzaktan kayıt” izni vermesi gerekiyor.</p>}
         </div>
         <div className="recorder-viewfinder" aria-live="polite">
           <RadioTower aria-hidden="true" size={20} />
@@ -235,6 +250,8 @@ export default function RecordWindows() {
           {recording ? <span>{paused ? "Tarayıcı açık. Adımları düzenleyebilirsin." : "Yeni adımlar anlık olarak ekleniyor."}</span> : null}
         </div>
       </section>
+
+      {recording && inPanel ? <RecorderScreen onChanged={poll} /> : null}
 
       <div className="record-workspace has-composer">
         <RecordStepComposer disabled={!canEdit} hasBrowserStep={steps.some((step) => step.planKind === "e2e")} onAdd={addManualStep} />

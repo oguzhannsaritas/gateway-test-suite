@@ -162,6 +162,21 @@ describe('recorder service', () => {
     await assert.rejects(recorder.pause(), { statusCode: 409 });
   });
 
+  it('knows whether the recording is used from another computer', async () => {
+    const here = createHarness().recorder;
+    await here.start({ view: 'panel' });
+    assert.equal(here.status().remote, false);
+    here.watch(() => {}, { remote: true })();
+    assert.equal(here.status().remote, true);
+    await here.stop();
+    assert.equal(here.status().remote, false);
+
+    const elsewhere = createHarness().recorder;
+    await elsewhere.start({ view: 'panel', remote: true });
+    assert.equal(elsewhere.status().remote, true);
+    await elsewhere.stop();
+  });
+
   it('gives every user an independent recorder', async () => {
     const children = [];
     const hub = createRecorderHub({

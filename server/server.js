@@ -59,6 +59,7 @@ export function createApp({
   registrationOpen = !['false', '0', 'off', 'no'].includes(String(process.env.ALLOW_REGISTRATION ?? 'true').toLowerCase()),
   runnerMode = process.env.RUNNER_MODE || 'jenkins',
   clientDir = path.join(PROJECT_ROOT, 'dist'),
+  hasScreen,
 } = {}) {
   const rootDir = path.resolve(configuredRoot || PROJECT_ROOT);
   const engine = mongoConfigured() && !configuredRoot ? 'mongodb' : 'filesystem';
@@ -107,7 +108,7 @@ export function createApp({
   });
   const schedules = createScheduleService({
     scenarios: collections('Tests'), state: collections('Schedule State'),
-    accounts, workspaces, coordinator,
+    accounts, workspaces, coordinator, sharing,
   });
   const session = requireSession({ accounts, workspaces });
 
@@ -141,12 +142,12 @@ export function createApp({
   }));
 
   app.use('/api/auth', authRoutes({ accounts, session, registrationOpen }));
-  app.use('/api/admin', session, adminRoutes({ accounts, collections, coordinator }));
+  app.use('/api/admin', session, adminRoutes({ accounts, collections, coordinator, recorders }));
   app.use('/api/account', session, (request, response, next) => {
     if (!request.identity.systemAdmin || (request.method === 'GET' && request.path === '/connections')) return next();
     return response.status(403).json({ message: 'Bu işlem bir çalışma alanı hesabı gerektiriyor.' });
   }, accountRoutes({ accounts, slack, github, secretBox, jenkinsService, recorders }));
-  app.use('/api', session, scopeSystemAdmin({ accounts, workspaces }), testRoutes({ recorders }), runRoutes({ coordinator, sharing }), backendRoutes({ coordinator }));
+  app.use('/api', session, scopeSystemAdmin({ accounts, workspaces }), testRoutes({ recorders, hasScreen }), runRoutes({ coordinator, sharing }), backendRoutes({ coordinator }));
   app.use('/api', asyncRoute(async (request, response) => {
     response.status(404).json({ error: 'Not found', message: 'Not found', path: request.path });
   }));

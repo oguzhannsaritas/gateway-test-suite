@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ValidationError } from '../utils/validation.js';
 import { canWrite } from './accounts.js';
+import { createRunAnnouncer } from './run-announcer.js';
 
 export function normalizeSchedule(input, userId, now = new Date()) {
   const intervalHours = Number(input?.intervalHours ?? 1);
@@ -16,11 +17,12 @@ export function normalizeSchedule(input, userId, now = new Date()) {
 }
 
 /** Persistent interval schedules, independent of GitHub connections. */
-export function createScheduleService({ scenarios, state, accounts, workspaces, coordinator,
+export function createScheduleService({ scenarios, state, accounts, workspaces, coordinator, sharing, announce,
   now = () => new Date(), intervalMs = 30_000,
   log = (message) => console.log(`[schedule] ${message}`),
 }) {
   state.ensureIndex({ scheduleId: 1 }, { unique: true });
+  const report = announce || createRunAnnouncer({ accounts, sharing, log });
   let timer;
   let running = false;
   // Schedules whose run is still going. A long run must not hold the polling
@@ -69,22 +71,26 @@ export function createScheduleService({ scenarios, state, accounts, workspaces, 
     const { workspaceId: _workspaceId, ...definition } = latest;
     return async () => {
       try {
-        const result = await coordinator.run({ workspace, identity, scenario: definition,
-          trigger: { type: 'schedule', intervalHours: schedule.intervalHours, scheduledAt: cursor.nextRunAt } });
-        await workspace.notifications.add({
-          type: result.status === 'passed' ? 'success' : 'error',
-          title: result.status === 'passed' ? 'Zamanlanmış test başarılı' : 'Zamanlanmış test başarısız',
-          message: `${scenario.name} · ${schedule.intervalHours} saatte bir`, runId: result.runId,
-        }).catch(() => {});
-      } catch (error) {
-        if (NOT_STARTED.has(error?.code)) {
-          // Nothing was sent: hand the slot back so the next pass retries it.
-          await state.patch({ ...key, revision: schedule.revision, nextRunAt }, { nextRunAt: cursor.nextRunAt }).catch(() => {});
-          log(`${scenario.name} şimdi başlatılamadı, tekrar denenecek: ${error.message}`);
-          return;
+        let result;
+        try {
+          // Automatic runs are announced per test below, not by the account-wide Slack preference.
+          result = await coordinator.run({ workspace, identity, scenario: definition, notify: false,
+            trigger: { type: 'schedule', intervalHours: schedule.intervalHours, scheduledAt: cursor.nextRunAt } });
+        } catch (error) {
+          if (NOT_STARTED.has(error?.code)) {
+            // Nothing was sent: hand the slot back so the next pass retries it.
+            await state.patch({ ...key, revision: schedule.revision, nextRunAt }, { nextRunAt: cursor.nextRunAt }).catch(() => {});
+            log(`${scenario.name} şimdi başlatılamadı, tekrar denenecek: ${error.message}`);
+            return;
+          }
+          log(`${scenario.name} çalıştırılamadı: ${error.message}`);
+          const at = now().toISOString();
+          result = error.run || { scenario: scenario.name, status: 'error', error: error.message, startedAt: at, finishedAt: at, steps: [], logs: [] };
         }
-        log(`${scenario.name} çalıştırılamadı: ${error.message}`);
-        await workspace.notifications.add({ type: 'error', title: 'Zamanlanmış test başlatılamadı', message: `${scenario.name}: ${error.message}` }).catch(() => {});
+        await report({
+          workspace, workspaceId: scenario.workspaceId, scenario: latest, run: result, kind: 'Zamanlanmış',
+          reason: `${schedule.intervalHours} saatte bir`, note: `Zamanlanmış koşu · ${schedule.intervalHours} saatte bir.`,
+        }).catch((error) => log(`${scenario.name} sonucu bildirilemedi: ${error.message}`));
       } finally {
         inFlight.delete(key.scheduleId);
       }

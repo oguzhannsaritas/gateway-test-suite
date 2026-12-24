@@ -174,6 +174,7 @@ export function scenarioToPreflightSteps(scenario) {
 // ── Session ────────────────────────────────────────────────────────────
 export const getConfig = () => get("/api/config");
 export const getAdminDirectory = () => get("/api/admin/directory");
+export const setRemoteRecorder = (userId, allowed) => data(apiClient.put(`/api/admin/users/${encodeURIComponent(userId)}/remote-recorder`, { allowed }));
 export const getAdminOverview = (workspace) => get("/api/admin/overview", { params: { workspace } });
 export const getAdminCatalog = (catalog, workspace, page) => get(`/api/admin/${catalog}`, { params: { workspace, page } });
 export const getHealth = () => get("/api/health", { timeout: 4_500 });
@@ -203,6 +204,7 @@ export const testSlackConnection = () => post("/api/account/connections/slack/te
 export const saveGitHubConnection = (payload) => data(apiClient.put("/api/account/connections/github", payload));
 export const removeGitHubConnection = () => data(apiClient.delete("/api/account/connections/github"));
 export const getGitHubBranches = () => get("/api/account/connections/github/branches");
+export const getGitHubWorkflows = () => get("/api/account/connections/github/workflows");
 export const removeSlackConnection = () => data(apiClient.delete("/api/account/connections/slack"));
 
 // ── Scenarios ──────────────────────────────────────────────────────────
@@ -210,6 +212,7 @@ export const getTests = () => get("/api/tests");
 export const getTestScenario = (name) => get(`/api/tests/${encodeURIComponent(name)}`);
 export const saveTest = (payload) => post("/api/tests", payload);
 export const saveTestAutomation = (name, automation) => data(apiClient.put(`/api/tests/${encodeURIComponent(name)}/automation`, automation));
+export const saveTestNotify = (name, notify) => data(apiClient.put(`/api/tests/${encodeURIComponent(name)}/notify`, notify));
 export const saveTestSchedule = (name, schedule) => data(apiClient.put(`/api/tests/${encodeURIComponent(name)}/schedule`, schedule));
 export const deleteTest = (name) => data(apiClient.delete(`/api/tests/${encodeURIComponent(name)}`));
 
@@ -231,6 +234,9 @@ export const startRecording = (url, { language, theme } = {}) => post("/api/reco
 export const stopRecording = () => post("/api/recorder/stop", undefined, { timeout: 30_000 });
 export const pauseRecording = () => post("/api/recorder/pause");
 export const resumeRecording = () => post("/api/recorder/resume");
+/** The recorder browser's picture, as one response that stays open. */
+export const openRecorderScreen = (signal) => get("/api/recorder/screen", { adapter: "fetch", responseType: "stream", timeout: 0, signal });
+export const sendRecorderInput = (events) => post("/api/recorder/input", { events });
 export const removeLiveStep = (value) => post("/api/recorder/remove-step", typeof value === "number" ? { index: value } : { id: value });
 
 // ── Runs, evidence and dashboard ───────────────────────────────────────
@@ -239,6 +245,7 @@ export const startTrackedTest = (name) => post("/api/runs?follow=true", { name }
 export const getActiveBackendRuns = () => get("/api/runs/active", { params: { scope: "backend" } });
 export const getActiveRun = (name, plan = false) => get("/api/runs/active", { params: { name, plan }, timeout: 5_000 });
 export const getRun = (runId, workspace) => get(`/api/runs/${encodeURIComponent(runId)}`, workspace ? { headers: { "X-Admin-Workspace": workspace } } : undefined);
+export const getRunComparison = (runId) => get(`/api/runs/${encodeURIComponent(runId)}/compare`);
 export const getLastTests = (limit = 10) => get("/api/runs", { params: { limit } });
 export const shareRunToSlack = (runId, payload) => post(`/api/runs/${encodeURIComponent(runId)}/share/slack`, payload, { timeout: 180_000 });
 export const getBuildTrend = () => get("/api/dashboard/trend");

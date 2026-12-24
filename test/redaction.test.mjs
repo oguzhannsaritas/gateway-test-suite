@@ -118,7 +118,7 @@ describe('recorder secret redaction', () => {
 
   it('redacts sensitive fill values in local and Jenkins lifecycle logs', () => {
     assert.equal(
-      redactSensitiveLogMessage('▶️ Adım 05 başladı: Fill Button | //*[@id="login-password"] | Oguzhan.18'),
+      redactSensitiveLogMessage('▶️ Adım 05 başladı: Fill Button | //*[@id="login-password"] | Deneme.42'),
       '▶️ Adım 05 başladı: Fill Button | //*[@id="login-password"] | [REDACTED]',
     );
     assert.equal(

@@ -10,6 +10,24 @@ export function createId(prefix = "step") {
   return `${prefix}-${value}`;
 }
 
+/** Browsers offer the clipboard only over HTTPS and on localhost; a panel opened over plain HTTP needs the older way. */
+export async function copyText(text) {
+  if (navigator.clipboard) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const focused = document.activeElement;
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.style.cssText = "position: fixed; opacity: 0";
+  document.body.append(field);
+  field.select();
+  const copied = document.execCommand("copy");
+  field.remove();
+  focused?.focus?.();
+  if (!copied) throw new Error("copy failed");
+}
+
 export function getErrorMessage(error, fallback = "Beklenmeyen bir hata oluştu.") {
   const data = error?.response?.data;
   const candidates = [data?.error, data?.message, typeof data === "string" ? data : null, error?.message];

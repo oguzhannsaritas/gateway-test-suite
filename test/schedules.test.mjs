@@ -36,7 +36,7 @@ async function fixture(t) {
       runs.push(args); if (fail) throw new Error('unavailable'); return { runId: 'run', status: 'passed' };
     } },
   };
-  const saved = { name: 'api', type: 'backend', workspaceId: 'w', backendConfig: { environment: 'env' }, schedule: normalizeSchedule({ enabled: true, intervalHours: 3 }, 'u', clock) };
+  const saved = { name: 'api', type: 'backend', workspaceId: 'w', notify: { enabled: true, when: 'all', userId: 'u' }, backendConfig: { environment: 'env' }, schedule: normalizeSchedule({ enabled: true, intervalHours: 3 }, 'u', clock) };
   await scenarios.insert(saved);
   return { deps, saved, scenarios, runs, notices, service: createScheduleService(deps),
     time: (iso) => { clock = new Date(iso); }, role: (r) => { role = r; }, active: (v) => { active = v; }, fail: () => { fail = true; }, busyOnce: () => { busyOnce = true; } };

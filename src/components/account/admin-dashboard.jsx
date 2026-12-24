@@ -102,6 +102,16 @@ function AdminOverview({ workspace }) {
     finally { setBusy(""); }
   };
 
+  const allowRemoteRecorder = async (user, allowed) => {
+    setBusy(user.id);
+    try {
+      const saved = await api.setRemoteRecorder(user.id, allowed);
+      setOverview((current) => ({ ...current, users: current.users.map((item) => (item.id === saved.id ? { ...item, ...saved } : item)) }));
+      toast.success(allowed ? "Uzaktan kayıt izni verildi." : "Uzaktan kayıt izni kaldırıldı.");
+    } catch (reason) { toast.error(getErrorMessage(reason, "İzin kaydedilemedi.")); }
+    finally { setBusy(""); }
+  };
+
   const execute = async (item) => {
     if (!window.confirm(`${ownerName(workspace)} · ${item.name} · ${t("Testi çalıştır?")}`)) return;
     setWorking(true);
@@ -153,7 +163,10 @@ function AdminOverview({ workspace }) {
           return <li className="admin-row" key={user.id}>
             <div className="admin-row__name" translate="no"><strong>{user.displayName}</strong><small>@{user.username}</small></div>
             <span className="admin-row__meta">{t("Alanındaki test")} <b>{user.savedTests}</b> · {t("Başlattığı koşu")} <b>{user.runs.total}</b> · {t("Başarılı")} <b>{user.runs.passed}</b> · {t("Başarısız")} <b>{user.runs.failed}</b></span>
-            <div className="admin-row__actions">{!workspace ? spaces.map((space) => <Button key={space.id} size="sm" variant="soft" onClick={() => api.openAdminWorkspace(space.id)}>{spaces.length === 1 ? t("Çalışma alanını aç") : space.name}</Button>) : null}</div>
+            <div className="admin-row__actions">
+              <label className="tests-switch" title="Panele başka bir bilgisayardan bağlanınca tarayıcı kaydı yapabilir. Kayıt tarayıcısı sunucunun ağından gezinir."><input type="checkbox" checked={Boolean(user.remoteRecorder)} disabled={busy === user.id} onChange={(event) => allowRemoteRecorder(user, event.target.checked)} /><span>Uzaktan kayıt</span></label>
+              {!workspace ? spaces.map((space) => <Button key={space.id} size="sm" variant="soft" onClick={() => api.openAdminWorkspace(space.id)}>{spaces.length === 1 ? t("Çalışma alanını aç") : space.name}</Button>) : null}
+            </div>
           </li>;
         })}
         {!overview.users.length ? <li className="admin-empty">Henüz kayıtlı kullanıcı yok.</li> : null}

@@ -224,11 +224,11 @@
 
 @media (min-width: 75rem) {
   :is(.tests-columns--scenarios, .tests-list--scenarios .tests-row) {
-    grid-template-columns: minmax(0, 1fr) minmax(8rem, 0.45fr) 14rem;
+    grid-template-columns: minmax(0, 1fr) minmax(8rem, 0.45fr) 21.5rem;
   }
 
   :is(.tests-columns--backend, .tests-list--backend .tests-row) {
-    grid-template-columns: minmax(0, 1fr) minmax(6.5rem, 0.45fr) minmax(8rem, 0.55fr) 14rem;
+    grid-template-columns: minmax(0, 1fr) minmax(6.5rem, 0.45fr) minmax(8rem, 0.55fr) 21.5rem;
   }
 
   .tests-columns, .tests-list .tests-row { display: grid; align-items: stretch; gap: 0; padding: 0; }
@@ -309,7 +309,7 @@
 .results-archive-summary button { min-height: 4.5rem; box-shadow: none; }
 .recorder-deck { min-height: 0; gap: var(--space-lg); border-radius: var(--radius-card); }
 .recorder-url input { background: var(--color-surface); border-color: var(--color-form-rule); }
-.recorder-actions { flex-wrap: wrap; }
+.recorder-actions { flex-wrap: wrap; scroll-margin-block-start: calc(var(--topbar-height) + var(--space-sm)); }
 .recorder-viewfinder {
   min-height: 8rem;
   grid-auto-rows: min-content;
@@ -433,3 +433,25 @@
 @media (prefers-reduced-motion: reduce) {
   .sidebar, .app-shell__body { transition: none; }
 }
+
+/* The recorder browser shown inside the panel. */
+.recorder-screen { display: grid; gap: var(--space-2xs); padding: var(--space-xs); background: var(--color-surface); border: 1px solid var(--color-rule); border-radius: var(--radius-card); }
+.recorder-screen__bar { display: flex; align-items: center; gap: var(--space-3xs); }
+.recorder-screen__bar form { flex: 1; min-width: 0; }
+.recorder-screen__bar input { width: 100%; min-height: 2.5rem; padding-inline: 0.875rem; font-size: var(--text-sm); color: var(--color-ink); background: var(--color-paper-2); border: 1px solid var(--color-form-rule); border-radius: var(--radius-input); }
+.recorder-screen__tabs { display: flex; gap: var(--space-3xs); overflow-x: auto; }
+.recorder-screen__tabs button { flex: 0 1 14rem; min-width: 7rem; padding: 0.4rem 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; font-size: var(--text-xs); color: var(--color-muted); background: var(--color-paper-2); border: 1px solid var(--color-rule); border-radius: var(--radius-small); cursor: pointer; }
+.recorder-screen__tabs button[aria-pressed="true"] { color: var(--color-ink); background: var(--color-accent-soft); border-color: var(--color-accent); }
+.recorder-screen__view { position: relative; overflow: hidden; border: 1px solid var(--color-rule); border-radius: var(--radius-small); }
+.recorder-screen__view:has(.recorder-screen__keyboard:focus) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.recorder-screen__view canvas { display: block; width: 100%; height: auto; aspect-ratio: 1280 / 800; background: #fff; touch-action: manipulation; }
+/* Holds the keyboard for the picture above it, so it must stay focusable. */
+.recorder-screen__keyboard { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; resize: none; pointer-events: none; }
+.recorder-screen__loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--space-2xs); margin: 0; color: var(--color-muted); background: var(--color-paper-2); }
+.recorder-screen__picker { position: absolute; z-index: 2; display: grid; min-width: 10rem; max-width: 30%; max-height: 40%; overflow-y: auto; padding: 0.25rem; background: var(--color-surface-raised); border: 1px solid var(--color-rule); border-radius: var(--radius-small); box-shadow: 0 12px 32px rgb(0 0 0 / 0.28); }
+.recorder-screen__picker button { padding: 0.45rem 0.7rem; text-align: start; font-size: var(--text-sm); color: var(--color-ink); background: none; border: 0; border-radius: var(--radius-small); cursor: pointer; }
+.recorder-screen__picker button:is(:hover, :focus-visible) { background: var(--color-accent-soft); }
+.recorder-screen__picker button[aria-selected="true"] { font-weight: 600; }
+.recorder-screen__picker button:disabled { color: var(--color-muted); cursor: default; }
+.recorder-screen__hint { margin: 0; font-size: var(--text-xs); color: var(--color-muted); }
+@media (max-width: 48rem) { .recorder-screen__picker { max-width: 70%; max-height: 80%; } }

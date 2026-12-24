@@ -2,7 +2,7 @@
 
 Çok kullanıcılı, kodsuz uçtan uca test paneli. Senaryoları elle kurar ya da tarayıcıdan kaydedersin; panel bunları yerel motorda veya Jenkins'te çalıştırır, her adımın ekran görüntüsünü ve oturum videosunu saklar, sonucu Slack'e gönderir.
 
-Yeni makinede panel, MongoDB ve Jenkins kurulumu için kurulum ve taşıma rehberini proje sahibinden iste.
+**Bir sunucuya kuracaksan [KURULUM.md](KURULUM.md) ile başla.** Makine, MongoDB, HTTPS, Jenkins, verilerin yeri, yedek ve güncelleme orada sırayla anlatılır. Aşağıdaki [Kurulum](#kurulum) bölümü kendi bilgisayarın içindir.
 
 ## Özellikler
 
@@ -13,7 +13,7 @@ Yeni makinede panel, MongoDB ve Jenkins kurulumu için kurulum ve taşıma rehbe
 - **Canlı yürütme:** Adımlar çalışırken anlık işaretlenir; yerel motorda da Jenkins'te de aynı motor kullanılır.
 - **Kanıt:** Her adımın tam sayfa ekran görüntüsü ve 1920×1080 oturum videosu. Arşivde kartları seçip toplu silebilirsin.
 - **Backend alanı:** Backend ekibinin kendi API testlerini yazdığı ortam. Testler JavaScript, Python veya Go ile (ya da kodsuz istek zinciriyle) yazılır, tarayıcı açmadan koşar; ortamlar (staging/production), gizli değişkenler, cURL'den teste dönüştürme ve terminalden çalıştırma içerir.
-- **Slack:** Kullanıcı kendi bot token'ını ve kanalını bağlar; özet, log, ekran görüntüsü ve videodan istediklerini gönderir. İsteğe bağlı otomatik bildirim.
+- **Slack:** Kullanıcı kendi bot token'ını ve kanalını bağlar; özet, log, ekran görüntüsü ve videodan istediklerini gönderir. Otomatik koşularda hangi testlerin haber vereceğini test başına seçersin.
 
 ## Kurulum
 
@@ -34,16 +34,23 @@ Testler: `npm test` · Derleme: `npm run build` · İkisi birden: `npm run check
 
 | Değişken | Açıklama |
 | --- | --- |
-| `PORT`, `HOST` | API adresi. Yerelde `127.0.0.1`; üretimde TLS sonlandıran bir reverse proxy arkasında `0.0.0.0`. |
+| `PORT`, `HOST` | API adresi. Proxy (ör. Nginx) aynı makinedeyse de `127.0.0.1` kalır. |
+| `TRUST_PROXY` | API bir reverse proxy arkasındaysa `true`. Proxy, `X-Forwarded-For` başlığına bağlanan kişinin adresini yazmalıdır. |
+| `VITE_HOST` | Geliştirme arayüzünün dinlediği adres (varsayılan `127.0.0.1`). |
+| `VITE_ALLOWED_HOSTS` | Geliştirme arayüzünü açabilecek ek adresler, virgülle ayrılır (ör. ngrok adresi). |
 | `VITE_API_URL` | Arayüzün API adresi. `/` = aynı köken (önerilen). |
 | `CORS_ORIGIN` | Yalnızca arayüz API'ye başka bir kökenden ulaşıyorsa gerekir. |
 | `ALLOW_REGISTRATION` | `false` yapılırsa yalnızca davet bağlantısıyla kayıt olunur. |
-| `APP_SECRET` | Slack token'larını şifreleyen anahtar. Boşsa `server/data/app-secret.key` içinde üretilir; üretimde uzun rastgele bir değer ver. |
+| `SYSTEM_ADMIN_PASSWORD_HASH` | Sistem yöneticisinin (**AdminGateway**) parola özeti. Boşsa bu hesap kapalıdır. Nasıl üretildiği [KURULUM.md](KURULUM.md#5-ayarlar) içinde. |
+| `APP_SECRET` | Slack ve GitHub token'larını ve gizli ortam değerlerini şifreleyen anahtar. Boşsa `server/data/app-secret.key` içinde üretilir; üretimde uzun rastgele bir değer ver. |
 | `MONGODB_URI`, `MONGODB_DATABASE` | MongoDB bağlantısı. |
 | `MONGODB_DISABLED` | `true` = her şey `server/data` altındaki JSON dosyalarında tutulur. |
 | `RUNNER_MODE` | Varsayılan `jenkins`. `local` geliştirme içindir. `auto` tarayıcı koşularında yerel motora dönebilir. |
 | `JENKINS_JOB_URL`, `JENKINS_USER`, `JENKINS_TOKEN` | Jenkins job'u ve servis hesabı. |
-| `JENKINS_SOURCE_DIR` | Jenkins'in uygulamayı kopyalayacağı klasör. Jenkins aynı makinedeyse otomatik bu proje olur. |
+| `JENKINS_SOURCE_DIR` | Jenkins'in uygulamayı kopyalayacağı klasör. Satır yoksa ve Jenkins aynı makinedeyse otomatik bu proje olur. Job kodu Git'ten alıyorsa satırı boş değerle bırak. |
+| `JENKINS_URL`, `JENKINS_LAST_BUILD_URL` | Nadiren gerekir: `JENKINS_JOB_URL`'den türetilen uçların yerine geçer. Job adresi değişince bunları da kaldır ya da güncelle. |
+| `JENKINS_QUEUE_TIMEOUT_MS`, `JENKINS_RUN_TIMEOUT_MS`, `JENKINS_POLL_INTERVAL_MS` | Jenkins kuyruğunda en uzun bekleme (6 saat), en uzun koşu (30 dakika) ve durum sorma aralığı (1,5 sn). |
+| `HEADLESS`, `PLAYWRIGHT_HEADLESS` | `false` yapılırsa yerel motor test tarayıcısını ekranda gösterir. İkisi de varsa `PLAYWRIGHT_HEADLESS` geçerlidir. |
 | `MAX_LOCAL_RUNS` | Yerel motorun aynı anda çalıştıracağı tarayıcı sayısı (varsayılan 4). Fazlası sıraya girer. |
 | `MAX_RUNS_PER_USER` | Kullanıcı başına çalışan ve sırada bekleyen isteklerin toplam sınırı (varsayılan 3). Her kullanıcı için tek test çalışır, diğerleri sırayla başlar. |
 | `STEP_TIMEOUT_MS`, `NAVIGATION_TIMEOUT_MS` | Bir tarayıcı adımının (varsayılan 15 sn) ve sayfa yüklemesinin (varsayılan 45 sn) en uzun süresi. |
@@ -55,21 +62,24 @@ Testler: `npm test` · Derleme: `npm run build` · İkisi birden: `npm run check
 
 ## Üretime alma
 
-```bash
-npm run start:prod        # arayüzü derler, API ile aynı porttan sunar
-```
+Sunucu kurulumu [KURULUM.md](KURULUM.md) içinde baştan sona anlatılır. Servis kurmadan denemek için `npm run start:prod` arayüzü derler ve API ile aynı porttan (`5003`) sunar.
 
-1. `HOST=0.0.0.0` yap ve önüne TLS sonlandıran bir reverse proxy koy; `TRUST_PROXY=true` ayarla.
-2. `APP_SECRET` için uzun rastgele bir değer belirle ve sakla. Değişirse kayıtlı Slack bağlantıları yeniden kurulmalıdır.
-3. Herkese açık kayıt istemiyorsan `ALLOW_REGISTRATION=false` yap; kullanıcılar davetle katılır.
-4. Jenkins job'unu **Pipeline script from SCM** olarak bu depodaki `Jenkinsfile` ile tanımla ve `JENKINS_SOURCE_DIR` değerini boş bırak. Job eşzamanlı build'lere açıktır; her kullanıcının koşusu ayrı build ve ayrı workspace'te çalışır.
-5. Jenkins tek bir servis hesabıyla tetiklenir. Koşunun kime ait olduğu uygulamada tutulur; Jenkins build açıklamasında da başlatan kullanıcı görünür.
+Jenkins tek bir servis hesabıyla tetiklenir. Koşunun kime ait olduğu panelde tutulur, build açıklamasında da başlatan kullanıcı görünür. Her koşu ayrı bir build ve ayrı bir çalışma klasöründe çalışır.
+
+### Cloudflare arkasındaki siteler
+
+Cloudflare, Playwright tarayıcısını bot sayıp durdurabilir. Panel bu denetimi aşmaz; site sahibinin test makinesine izin vermesi gerekir. İzin hem tarayıcı kaydında hem test koşularında geçerlidir.
+
+1. Makineye sabit bir çıkış IP'si ver. Testler ayrı bir Jenkins agent'ında koşuyorsa onun çıkış IP'si de gerekir.
+2. Site sahibi, Cloudflare hesabında bu IP için **Allow** eylemli bir [IP Access kuralı](https://developers.cloudflare.com/waf/tools/ip-access-rules/) ekler. Bu kurallar ücretsiz planda da vardır ve eşleşen istekte [Bot Fight Mode](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/) devreye girmez.
+3. Sitede [Super Bot Fight Mode](https://developers.cloudflare.com/bots/get-started/super-bot-fight-mode/) açıksa aynı IP için **Skip** eylemli bir WAF kuralı gerekir.
+4. Turnstile kutusu sitenin kendi formundaysa, test ortamında Cloudflare'in [test anahtarları](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) kullanılır.
 
 ### Kapasite
 
-Jenkins aynı anda executor sayısı kadar build çalıştırır; fazlası Jenkins kuyruğunda bekler ve panelde "Sırada" olarak görünür. Bekleyen koşu zaman aşımına düşmez (sınır 6 saat), Jenkins sırası gelince çalıştırır ve sonuç panele alınır. Çok sayıda eşzamanlı kullanıcı için Jenkins'e ek agent makineler bağla; her koşu bir Chromium ve bir video kodlayıcı çalıştırdığından agent başına 4-8 executor makuldür.
+Jenkins aynı anda executor sayısı kadar build çalıştırır; fazlası Jenkins kuyruğunda bekler ve panelde "Sırada" olarak görünür. Bekleyen koşu zaman aşımına düşmez (sınır 6 saat), Jenkins sırası gelince çalıştırır ve sonuç panele alınır. Çok sayıda eşzamanlı kullanıcı için Jenkins'e ek agent makineler bağla; her koşu bir Chromium ve bir video kodlayıcı çalıştırır, executor başına yaklaşık 2 GB bellek ayır.
 
-> **Tarayıcı kaydı hakkında:** Kayıt tarayıcısı, API'nin çalıştığı makinede açılır. Yerel kurulumda bu senin ekranındır. Uzak bir sunucuda kullanıcılar o pencereyi göremez; üretimde kayıt için paneli kendi makinende çalıştır ya da senaryoyu Manuel test ekranından kur.
+> **Tarayıcı kaydı hakkında:** Kayıt tarayıcısı, API'nin çalıştığı makinede çalışır; panelin içinde gösterilir ve oradan kullanılır. Başka bir bilgisayardan (ngrok, sunucu adresi) kayıt yapabilmek için sistem yöneticisi **Hesap yönetimi → Kullanıcılar** listesinde o kişiye **Uzaktan kayıt** izni vermelidir, çünkü tarayıcı sunucunun ağından gezinir. Dosya seçme ve takvim gibi işletim sistemi pencereleri panelde gösterilmez.
 
 ## Jenkins (yerel)
 
@@ -174,11 +184,19 @@ JavaScript script'leri ayrı bir Node sürecinde, Node izin modeli ve süre sın
 
 ## GitHub ile otomatik çalıştırma
 
-1. GitHub'da **Settings → Developer settings → Personal access tokens → Fine-grained tokens** ile izlenecek depo için **Contents: Read-only** yetkili bir token oluştur.
+1. GitHub'da **Settings → Developer settings → Personal access tokens → Fine-grained tokens** ile izlenecek depo için **Contents: Read-only** yetkili bir token oluştur. Testi GitHub Actions'a bağlayacaksan **Actions: Read-only** yetkisini de ver.
 2. Panelde **Bağlantılar** sekmesine token'ı ve depoyu (`sahip/depo-adi`) gir.
-3. **Testler** sekmesinde bir testi aç, tetikleyici dalları (ör. `master`, `develop`) ve Slack'e gidecek içeriği (ekran görüntüsü, video, log) seç.
+3. **Testler** veya **API testleri** sekmesinde bir testi aç, neyin başlatacağını seç: **Dala yeni commit gelince** ya da **GitHub Actions başarıyla bitince** (iş akışını da seç). Dalları (ör. `master`, `develop`) işaretleyip **Tetikleyiciyi kaydet**. Yalnızca dal seçtiğin testler kendiliğinden çalışır.
 
-Sunucu bağlı depoların dallarını yaklaşık dakikada bir yoklar (`GITHUB_POLL_INTERVAL_MS`, en az 15 sn). Bir dala yeni commit geldiğinde o dalı seçen testler sırayla çalışır ve istenirse sonuç Slack'e gönderilir. Webhook kullanılmadığı için sunucunun internetten erişilebilir olması gerekmez. Tetikleyici dalın güncellenmesidir, dağıtımın bitmesi değil; dağıtımın uzun sürüyorsa testler yeni sürüm yayına girmeden başlayabilir.
+Sunucu bağlı depoların dallarını yaklaşık dakikada bir yoklar (`GITHUB_POLL_INTERVAL_MS`, en az 15 sn). Bir dala yeni commit geldiğinde ya da seçilen iş akışı o dalda başarıyla bittiğinde, bunu seçen testler sırayla çalışır. Webhook kullanılmadığı için sunucunun internetten erişilebilir olması gerekmez. Commit tetikleyicisi dağıtımın bitmesini beklemez; yeni sürümü test etmek istiyorsan dağıtım iş akışını seç. İlk yoklama yalnızca mevcut durumu kaydeder, eski commit ve iş akışları için koşu başlatmaz.
+
+## Otomatik haber verme ve karşılaştırma
+
+Zamanlanmış ve GitHub ile başlayan koşular yalnızca **Haber ver** düğmesi açık olan testlerde bildirilir. Testin ayrıntısında her otomatik koşudan sonra mı, yalnızca sorun olduğunda mı haber verileceğini ve Slack'e gidecek içeriği seçersin. Elle başlattığın koşular için **Bağlantılar** sekmesindeki Slack tercihi geçerlidir.
+
+Jenkins'e ulaşılamaması gibi bir nedenle sonuç üretemeyen koşu arşive **Çalıştırılamadı** durumuyla ve nedeniyle yazılır; başarı oranını etkilemez.
+
+API testlerinin ayrıntısında ve Sonuç arşivi'nde her koşu, aynı testin aynı ortamdaki son 10 tamamlanmış koşusuyla karşılaştırılır: yeni bozulan, düzelen ve yavaşlayan adımlar ile yük ve hız ölçümleri gösterilir.
 
 ## Mimari
 
@@ -213,7 +231,7 @@ Her veri kaydı bir `workspaceId` taşır ve rotalar depolara yalnızca oturumun
 
 Backend testleri listesinden testi genişletip **Schedule · zamanlanmış çalıştırma** alanında 1–24 saat arasından bir aralık seç ve **Zamanlamayı kaydet** düğmesine bas. Testin tamamı, kayıtlı varsayılan ortamı ve değişkenleriyle koşar. İlk koşu kaydetme anından seçilen süre sonra başlar; yeniden kaydetmek başlangıcı yeniler. GitHub bağlantısı gerekmez. Zamanlama durumunu kapatıp kaydederek sonraki koşuları durdurabilirsin; başlamış koşu devam eder.
 
-Sunucu açık olmalıdır. Zamanlamalar yaklaşık 30 saniyede bir kontrol edilir ve mevcut Jenkins/yerel motor üzerinden çalışır; kuyruk koşunun başlamasını geciktirebilir. Sunucu kapalıyken kaçırılan saatler topluca çalıştırılmaz: açılınca bir koşu yapılır, sonra sıradaki aralığa geçilir. Aynı test zaten çalışıyorsa tamamlanması beklenir. Sonuçlar normal arşivde `schedule` tetikleyicisiyle saklanır. Başlatma girişimi önceden kalıcı olarak işaretlenir; belirsiz bir isteğin tekrar gönderilmesini önlemek için çöken/başlatılamayan koşu aynı aralıkta otomatik yeniden gönderilmez. Slack için hesabın mevcut otomatik koşu bildirim tercihi kullanılır.
+Sunucu açık olmalıdır. Zamanlamalar yaklaşık 30 saniyede bir kontrol edilir ve mevcut Jenkins/yerel motor üzerinden çalışır; kuyruk koşunun başlamasını geciktirebilir. Sunucu kapalıyken kaçırılan saatler topluca çalıştırılmaz: açılınca bir koşu yapılır, sonra sıradaki aralığa geçilir. Aynı test zaten çalışıyorsa tamamlanması beklenir. Sonuçlar normal arşivde `schedule` tetikleyicisiyle saklanır. Başlatma girişimi önceden kalıcı olarak işaretlenir; belirsiz bir isteğin tekrar gönderilmesini önlemek için çöken/başlatılamayan koşu aynı aralıkta otomatik yeniden gönderilmez. Sonuç, testte **Haber ver** açıksa bildirilir.
 
 ### İstek doğrulaması, deneme geçmişi ve kanıt uyarıları
 

@@ -207,7 +207,6 @@ düğmesini kullan.|to share it.
 GitHub bağlantısı nasıl kurulur?|How do I connect GitHub?
 1) GitHub’da|1) On GitHub, open
 ile bir token oluştur. 2) Yalnızca izlemek istediğin depoyu seç ve|and create a token. 2) Select the repository you want to watch and grant
-izni ver. 3) Token’ı ve depoyu|access. 3) Enter the token and repository in
 biçiminde buraya yaz. Sonra|format here. Then go to
 sekmesinden hangi testin hangi dalda çalışacağını seç.|to choose which branch triggers each test.
 Depondaki bir dal güncellendiğinde (ör. develop ya da master) seçtiğin testler kendiliğinden çalışır.|Selected tests run automatically when a branch in your repository changes (for example, develop or master).
@@ -665,7 +664,7 @@ Kayıtlı senaryo yok|No saved scenarios
 Manuel, Record veya AI alanından ilk senaryonu kaydet.|Save your first scenario using Manual test, Browser recorder or AI.
 Çalıştırma hattı, ilk senaryo kaydedildiğinde burada görünecek.|The execution flow appears here after you save your first scenario.
 Kullanıcı adı veya şifre hatalı.|Incorrect username or password.
-Kullanıcı adı 3-32 karakter olmalı; harf, rakam, nokta, alt çizgi ve tire içerebilir.|Use 3–32 characters for your username. Letters, digits, periods, underscores and hyphens are allowed.
+Kullanıcı adı 3-32 karakter olmalı; harf, rakam, nokta, alt çizgi ve tire içerebilir, boşluk içeremez.|Use 3–32 characters for your username. Letters, digits, periods, underscores and hyphens are allowed; spaces are not.
 Bu kullanıcı adı zaten kullanılıyor.|This username is already taken.
 Şifre en az 8 karakter olmalı.|Use at least 8 characters for your password.
 Şifre en fazla 200 karakter olabilir.|Use no more than 200 characters for your password.
@@ -758,6 +757,104 @@ Kayıtlı testi çalıştır|Run a saved test
 Geçmiş sonuçları listele|List previous results
 Ekran görüntüsü ve videoları listele|List screenshots and videos
 Koşu bildirimlerini listele|List run notifications
+Çalıştırılamadı|Could not run
+Test çalıştırılamadı|Test could not run
+Jenkins kaydını aç|Open the Jenkins build
+Haber ver|Notify
+Otomatik haber ver|Automatic notifications
+Otomatik haber verme açık|Automatic notifications on
+Otomatik haber verme kapalı|Automatic notifications off
+Otomatik haber verme açıldı.|Automatic notifications turned on.
+Otomatik haber verme kapatıldı.|Automatic notifications turned off.
+Otomatik haber verme açıldı. Test kendiliğinden çalışmaya başlayınca haber verilecek.|Automatic notifications turned on. You will hear about this test once it starts running automatically.
+Haber verme ayarı kaydedilemedi.|The notification setting could not be saved.
+Otomatik koşularda haber veriliyor. Kapatmak için tıkla.|Automatic runs are reported. Click to turn off.
+Otomatik koşularda haber verilmiyor. Açmak için tıkla.|Automatic runs are not reported. Click to turn on.
+Ne zaman haber verilir?|When are you notified?
+Ne zaman haber verilsin?|When should you be notified?
+Bu test zamanlamayla ya da GitHub üzerinden kendiliğinden koştuğunda sonucu bildirir. Test|Reports the result when this test runs on its own, by schedule or from GitHub. You also hear about it, with the reason, when the test
+çalıştırılamazsa|could not run
+da nedeniyle birlikte haber gelir. Elle başlattığın koşuları etkilemez. Seçimlerin hemen kaydedilir.|. Runs you start yourself are not affected. Your choices are saved immediately.
+Bu test kendiliğinden koşunca haber ver|Notify when this test runs on its own
+Her otomatik koşudan sonra|After every automatic run
+Yalnızca sorun olduğunda|Only when there is a problem
+Slack’e de gönder|Also send to Slack
+Haber panelde bildirim olarak görünür. Slack’e de göndermek için|You get a notification in the panel. To also send it to Slack, connect your channel in
+GitHub ile otomatik çalıştır|Run automatically from GitHub
+Testi ne başlatsın?|What should start the test?
+Dala yeni commit gelince|When the branch gets a new commit
+GitHub Actions başarıyla bitince|When GitHub Actions succeeds
+GitHub Actions iş akışı|GitHub Actions workflow
+GitHub Actions iş akışını seç.|Select the GitHub Actions workflow.
+GitHub Actions iş akışları okunamadı.|GitHub Actions workflows could not be loaded.
+İş akışları yükleniyor|Loading workflows
+İş akışı seç|Select a workflow
+İş akışı yok|No workflows
+Bu depoda etkin GitHub Actions iş akışı yok.|This repository has no active GitHub Actions workflow.
+Commit gelince:|On a commit:
+seçtiğin dal güncellenir güncellenmez koşar; dağıtımın bitmesini beklemez.|runs as soon as the selected branch is updated, without waiting for the deployment to finish.
+GitHub Actions bitince:|After GitHub Actions:
+seçtiğin iş akışı (ör. deploy) o dalda başarıyla tamamlanınca koşar, yani yeni sürümü test eder.|runs once the selected workflow (such as deploy) succeeds on that branch, so it tests the new version.
+Yalnızca burada dal seçtiğin testler çalışır. Depo yaklaşık dakikada bir kontrol edilir.|Only tests with a branch selected here run. The repository is checked about once a minute.
+Tetikleyiciyi kaydet|Save trigger
+Her test için GitHub’da ne olunca kendiliğinden çalışacağını ve sonucun kime haber verileceğini seç.|Choose what on GitHub starts each test and who hears about the result.
+Elle başlattığın koşularda bildirim|Notify for runs you start
+Yalnızca sorun olan koşularda|Only for runs with a problem
+Önceki koşularla karşılaştırma|Comparison with previous runs
+Karşılaştırılıyor|Comparing
+Karşılaştırma yüklenemedi.|The comparison could not be loaded.
+Bu koşu hiç başlayamadığı için karşılaştırılacak sonucu yok.|This run never started, so it has no result to compare.
+Karşılaştırmak için aynı ortamda daha önce tamamlanmış bir koşu gerekiyor. Testi bir kez daha çalıştırınca burası dolar.|A comparison needs an earlier completed run in the same environment. Run the test once more to see it here.
+Son koşuların süresi|Duration of recent runs
+Ortalama|Average
+Fark|Change
+Önceki sonuç|Previous result
+Yeni bozuldu|Newly broken
+Düzeldi|Fixed
+Yeni adım|New step
+Kötüleşti|Worse
+İyileşti|Better
+Aynı|Same
+Sayfa yüklenmesi|Page load
+İlk yanıt (TTFB)|First response (TTFB)
+İlk içerik (FCP)|First content (FCP)
+p50 yanıt süresi|p50 response time
+p95 yanıt süresi|p95 response time
+p99 yanıt süresi|p99 response time
+Hata oranı|Error rate
+Saniyedeki istek|Requests per second
+Önceki koşuda olup bu koşuda olmayan adımlar:|Steps in the previous run that this run does not have:
+Ortalama, aynı ortamdaki son 10 koşunun başarılı adımlarından hesaplanır. Küçük farklar kötüleşme sayılmaz.|The average uses the passed steps of the last 10 runs in the same environment. Small differences are not counted as worse.
+Zamanlanmış test başarılı|Scheduled test passed
+Zamanlanmış test başarısız|Scheduled test failed
+Zamanlanmış test çalıştırılamadı|Scheduled test could not run
+Otomatik test başarılı|Automatic test passed
+Otomatik test başarısız|Automatic test failed
+Otomatik test çalıştırılamadı|Automatic test could not run
+Slack mesajı gönderilemedi|Slack message could not be sent
+Adım|Step
+GitHub Actions okunamadı. Token’ın bu depo için "Actions: Read-only" izni olduğunu kontrol et.|GitHub Actions could not be read. Check that the token has "Actions: Read-only" access to this repository.
+izni ver; testi GitHub Actions’a bağlayacaksan|access; to connect a test to GitHub Actions, also add
+iznini de ekle. 3) Token’ı ve depoyu|access. 3) Enter the token and repository in
+Kayıt tarayıcısı|Recording browser
+Tarayıcı açılıyor|Opening the browser
+Önceki sayfa|Previous page
+Sayfayı yenile|Reload the page
+Tarayıcıdaki adres|Address in the browser
+Açık sekmeler|Open tabs
+Seçenekler|Options
+Kayıt tarayıcısına yaz|Type into the recording browser
+Sayfaya tıkla ve normal bir tarayıcı gibi kullan. Klavyeyi panele geri almak için Shift + Esc.|Click the page and use it like a normal browser. Press Shift + Esc to give the keyboard back to the panel.
+İşlem kayıt tarayıcısına iletilemedi.|Your action could not be sent to the recording browser.
+Panele başka bir bilgisayardan bağlısın. Buradan kayıt yapabilmen için sistem yöneticisinin Hesap yönetimi sayfasında sana “Uzaktan kayıt” izni vermesi gerekiyor.|You are connected to the panel from another computer. To record from here, the system administrator has to give you the “Remote recording” permission on the Administration page.
+Başka bir bilgisayardan tarayıcı kaydı için sistem yöneticisinin sana izin vermesi gerekiyor.|The system administrator has to allow you to use the browser recorder from another computer.
+Uzaktan kayıt|Remote recording
+Panele başka bir bilgisayardan bağlanınca tarayıcı kaydı yapabilir. Kayıt tarayıcısı sunucunun ağından gezinir.|Can use the browser recorder when connected to the panel from another computer. The recording browser uses the server's network.
+Uzaktan kayıt izni verildi.|Remote recording allowed.
+Uzaktan kayıt izni kaldırıldı.|Remote recording no longer allowed.
+İzin kaydedilemedi.|The permission could not be saved.
+Koşu videosu|Run video
+Uyarı|Warning
 `;
 
 export const panelTranslations = entries.trim().split("\n").map((line) => line.split("|"));

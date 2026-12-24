@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, ChevronDown, CircleDashed, SkipForward, X } from "lucide-react";
+import { Ban, Check, ChevronDown, CircleDashed, SkipForward, X } from "lucide-react";
 import { formatDuration } from "../../lib/utils";
 import { prettyBody } from "../../lib/backend";
 import { useUiPreferences } from "../ui/ui-preferences";
@@ -8,6 +8,7 @@ const STATUS = {
   passed: { label: "Başarılı", icon: Check },
   failed: { label: "Başarısız", icon: X },
   skipped: { label: "Atlandı", icon: SkipForward },
+  error: { label: "Çalıştırılamadı", icon: Ban },
   running: { label: "Çalışıyor", icon: CircleDashed },
   pending: { label: "Bekliyor", icon: CircleDashed },
 };

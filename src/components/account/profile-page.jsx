@@ -7,7 +7,7 @@ import { Button } from "../ui/button";
 import { Select } from "../ui/select";
 import InfoTip from "../ui/info-tip";
 import * as api from "../../lib/api";
-import { getErrorMessage } from "../../lib/utils";
+import { copyText, getErrorMessage } from "../../lib/utils";
 import { useAuth } from "./auth-context";
 
 const ROLE_LABELS = { owner: "Sahip", admin: "Yönetici", visitor: "Ziyaretçi" };
@@ -24,7 +24,7 @@ function inviteCodeFrom(input) {
 
 async function copy(text, message) {
   try {
-    await navigator.clipboard.writeText(text);
+    await copyText(text);
     toast.success(message);
   } catch { toast.error("Panoya kopyalanamadı."); }
 }
@@ -103,7 +103,7 @@ export default function ProfilePage() {
     event.preventDefault();
     setInviting(true);
     const created = await run(
-      () => api.createInvite({ role: inviteDraft.role, ...(inviteDraft.username.trim() ? { username: inviteDraft.username.trim() } : {}) }),
+      () => api.createInvite({ role: inviteDraft.role, ...(inviteDraft.username ? { username: inviteDraft.username } : {}) }),
       null,
       "Davet oluşturulamadı.",
     );
@@ -229,7 +229,7 @@ export default function ProfilePage() {
 
         {auth.canManage ? (
           <form className="invite-form" onSubmit={invite}>
-            <label className="field"><span>Kullanıcı adı <small>isteğe bağlı</small></span><input value={inviteDraft.username} onChange={(event) => setInviteDraft((current) => ({ ...current, username: event.target.value }))} placeholder="Boş bırakırsan bağlantıyı alan herkes katılabilir" autoCapitalize="none" spellCheck="false" /></label>
+            <label className="field"><span>Kullanıcı adı <small>isteğe bağlı</small></span><input value={inviteDraft.username} onChange={(event) => setInviteDraft((current) => ({ ...current, username: event.target.value.replace(/\s+/gu, "") }))} placeholder="Boş bırakırsan bağlantıyı alan herkes katılabilir" autoCapitalize="none" spellCheck="false" /></label>
             <label className="field"><span>Yetki</span><Select value={inviteDraft.role} onValueChange={(role) => setInviteDraft((current) => ({ ...current, role }))} options={ROLE_OPTIONS} ariaLabel="Davet yetkisi" /></label>
             <Button type="submit" loading={inviting}><MailPlus size={15} /> Davet et</Button>
           </form>

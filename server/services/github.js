@@ -10,7 +10,10 @@ export class GitHubError extends Error {
       403: 'GitHub token bu depoya erişemiyor ya da istek sınırı doldu.',
       404: 'Depo veya dal bulunamadı. Depo adını ve token yetkisini kontrol et.',
     };
-    super(messages[status] || `GitHub isteği başarısız oldu (${method}: ${status}).`);
+    // Tokens made for branch watching have no access to Actions: say what is missing.
+    const actions = method.includes('/actions/') && [403, 404].includes(status)
+      ? 'GitHub Actions okunamadı. Token’ın bu depo için "Actions: Read-only" izni olduğunu kontrol et.' : null;
+    super(actions || messages[status] || `GitHub isteği başarısız oldu (${method}: ${status}).`);
     this.name = 'GitHubError';
     this.code = `GITHUB_${status}`;
     this.statusCode = 502;
@@ -56,7 +59,28 @@ export function createGitHubService({ fetch: fetchFn = globalThis.fetch } = {}) 
     return { sha: String(data.commit?.sha || ''), message: String(data.commit?.commit?.message || '').split('\n')[0].slice(0, 200) };
   }
 
-  return { verify, listBranches, branchHead };
+  /** Active GitHub Actions workflows of the repository. */
+  async function listWorkflows({ token, repository }) {
+    const data = await get(token, `/repos/${normalizeRepository(repository)}/actions/workflows?per_page=100`);
+    return (data.workflows || []).filter((item) => item.state === 'active')
+      .map((item) => ({ id: Number(item.id), name: String(item.name || item.path), path: String(item.path || '') }));
+  }
+
+  /** Latest successful run of a workflow on a branch, or null when there is none yet. */
+  async function latestWorkflowRun({ token, repository, branch, workflowId }) {
+    const query = new URLSearchParams({ branch, status: 'success', per_page: '1' });
+    const data = await get(token, `/repos/${normalizeRepository(repository)}/actions/workflows/${Number(workflowId)}/runs?${query}`);
+    const run = data.workflow_runs?.[0];
+    if (!run) return null;
+    return {
+      // A re-run keeps its id, so the attempt number is part of its identity.
+      cursor: `${run.id}:${run.run_attempt || 1}`,
+      sha: String(run.head_sha || ''),
+      message: String(run.head_commit?.message || run.display_title || '').split('\n')[0].slice(0, 200),
+    };
+  }
+
+  return { verify, listBranches, branchHead, listWorkflows, latestWorkflowRun };
 }
 
 export default createGitHubService;

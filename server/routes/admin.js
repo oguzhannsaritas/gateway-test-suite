@@ -3,7 +3,7 @@ import { asyncRoute, requireSystemAdmin } from '../http.js';
 
 const PAGE_SIZE = 25;
 
-export function adminRoutes({ accounts, collections, coordinator }) {
+export function adminRoutes({ accounts, collections, coordinator, recorders }) {
   const router = Router();
   const tests = collections('Tests');
   const runs = collections('Test Runs');
@@ -15,6 +15,14 @@ export function adminRoutes({ accounts, collections, coordinator }) {
 
   router.get('/directory', asyncRoute(async (_request, response) => {
     response.json(await accounts.adminDirectory());
+  }));
+
+  router.put('/users/:id/remote-recorder', asyncRoute(async (request, response) => {
+    const saved = await accounts.setRemoteRecorder(request.params.id, request.body?.allowed);
+    // Taking the permission away also ends a browser that person is using from another computer.
+    const session = recorders.forUser(saved.id);
+    if (!saved.remoteRecorder && session.status().remote) await session.stop();
+    response.json(saved);
   }));
 
   const scope = async (request) => {

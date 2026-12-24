@@ -6,7 +6,7 @@ def prepareWorkspace() {
   }
   sh '''#!/bin/sh
     set -eu
-    if [ -n "$SOURCE_DIR" ]; then
+    if [ -n "${SOURCE_DIR:-}" ]; then
       test -f "$SOURCE_DIR/package-lock.json"
       rsync -a --delete \
         --exclude '.env*' --exclude '.git' --exclude 'node_modules' --exclude 'dist' \

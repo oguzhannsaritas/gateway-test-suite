@@ -49,6 +49,7 @@ describe('dashboard statistics', () => {
         passed: 1,
         failed: 1,
         running: 1,
+        errored: 0,
         successRate: 33.33,
       },
     );

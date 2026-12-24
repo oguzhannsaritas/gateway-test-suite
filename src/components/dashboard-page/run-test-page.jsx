@@ -151,7 +151,8 @@ function RunView({ storageKey }) {
     setVideos(normalized.artifacts?.videos || []);
     setQueue(null);
     setRunning(false);
-    if (normalized.status !== "passed") toast.error("Test tamamlandı; başarısız adımlar var.");
+    if (normalized.status === "error") toast.error(normalized.error || "Test çalıştırılamadı.");
+    else if (normalized.status !== "passed") toast.error("Test tamamlandı; başarısız adımlar var.");
   }, []);
 
   useEffect(() => {
@@ -379,8 +380,8 @@ function RunView({ storageKey }) {
       ) : (
         <div className="results-dashboard">
           <section className={`result-summary is-${result.status || "passed"}`}>
-            <div className="result-summary__mark" aria-hidden="true">{result.status === "failed" ? <XCircle aria-hidden="true" size={28} /> : <CheckCircle2 aria-hidden="true" size={28} />}</div>
-            <div><span className="mini-label">Koşu tamamlandı · {result.runId?.slice?.(0, 12) || "son sonuç"}</span><h2>{result.status === "failed" ? "Kalite kapısı geçilemedi" : "Tüm kritik adımlar geçti"}</h2><p>{result.scenario || selected} · {date(result.finishedAt)}</p></div>
+            <div className="result-summary__mark" aria-hidden="true">{result.status !== "passed" ? <XCircle aria-hidden="true" size={28} /> : <CheckCircle2 aria-hidden="true" size={28} />}</div>
+            <div><span className="mini-label">Koşu tamamlandı · {result.runId?.slice?.(0, 12) || "son sonuç"}</span><h2>{result.status === "error" ? "Test çalıştırılamadı" : result.status === "failed" ? "Kalite kapısı geçilemedi" : "Tüm kritik adımlar geçti"}</h2>{result.status === "error" && result.error ? <p>{result.error}</p> : null}<p>{result.scenario || selected} · {date(result.finishedAt)}</p></div>
             <dl><div><dt>Süre</dt><dd>{formatDuration(new Date(result.finishedAt) - new Date(result.startedAt))}</dd></div><div><dt>Çalıştırıcı</dt><dd>{result.jenkinsBuildId ? `Jenkins #${result.jenkinsBuildId}` : "Yerel"}</dd></div><div><dt>Kanıt</dt><dd>{galleryItems.length || resultSteps.filter((item) => item.screenshot).length}</dd></div></dl>
             <div className="result-summary__actions"><Button size="sm" onClick={() => setShareRun(result)}><Send size={14} /> Slack’e gönder</Button>{result.jenkinsBuildUrl ? <a href={result.jenkinsBuildUrl} target="_blank" rel="noreferrer">Jenkins’te aç <ExternalLink aria-hidden="true" size={14} /></a> : null}</div>
           </section>

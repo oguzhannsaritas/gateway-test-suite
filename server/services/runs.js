@@ -6,6 +6,7 @@ import { scenarioFlow } from './executor.js';
 import { parseLifecycleLogs } from './jenkins.js';
 import { jenkinsRunResult, persistJenkinsArtifacts } from './jenkins-result.js';
 import { runBackendOnJenkins } from './jenkins-backend.js';
+import { redactSensitiveLogMessage } from '../utils/redaction.js';
 import { ValidationError } from '../utils/validation.js';
 
 const RUNNER_MODES = new Set(['auto', 'local', 'jenkins']);
@@ -331,7 +332,38 @@ export function createRunCoordinator({
       if (notify && stored.persisted !== false) void Promise.resolve().then(() => onFinished?.({ identity, workspace, run: stored })).catch(() => {});
       return stored;
     } catch (error) {
-      live.update({ status: 'failed', phase: 'finished', error: error instanceof Error ? error.message : String(error), finishedAt: new Date().toISOString() });
+      // The test never produced a verdict (Jenkins down, broken agent, deleted
+      // environment). Keep it in the history as "could not run": without a
+      // record the test would look as if nobody had started it.
+      const message = redactSensitiveLogMessage(error instanceof Error ? error.message : String(error)).slice(0, 2_000);
+      const finishedAt = new Date().toISOString();
+      const used = environmentId ? await workspace.environments?.get(environmentId).catch(() => null) : null;
+      const record = {
+        runId: state.runId,
+        scenario: scenario.name,
+        type: scenario.type,
+        executor: state.executor,
+        status: 'error',
+        error: message,
+        startedAt: state.startedAt,
+        finishedAt,
+        steps: [],
+        logs: [...state.logs, { timestamp: finishedAt, level: 'error', message: `⛔ Test çalıştırılamadı: ${message}` }],
+        artifacts: { screenshots: [], videos: [] },
+        ...(state.buildId ? { jenkinsBuildId: state.buildId, jenkinsBuildUrl: state.buildUrl } : {}),
+        ...(backend ? { environment: used ? { id: used.id, name: used.name } : null } : {}),
+        userId: identity.userId,
+        startedBy: identity.user.username,
+        ...(trigger ? { trigger } : {}),
+      };
+      const saved = await Promise.resolve().then(() => workspace.history.add(record)).then(() => true, (failure) => {
+        console.error('Çalıştırılamayan koşu geçmişe kaydedilemedi:', failure);
+        return false;
+      });
+      live.update({ status: 'error', phase: 'finished', error: message, logs: record.logs, finishedAt });
+      if (notify && saved) void Promise.resolve().then(() => onFinished?.({ identity, workspace, run: record })).catch(() => {});
+      // Hidden, so that logging the error does not print the whole record.
+      if (saved && error instanceof Error) Object.defineProperty(error, 'run', { value: record, configurable: true });
       throw error;
     } finally {
       releaseUser();

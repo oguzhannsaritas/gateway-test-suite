@@ -1,18 +1,20 @@
 import { useUiPreferences } from "../ui/ui-preferences";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronDown, CircleDashed, ExternalLink, FilterX, RefreshCw, Search, TableProperties, TerminalSquare, X, Send } from "lucide-react";
+import { Ban, Check, ChevronDown, CircleDashed, ExternalLink, FilterX, RefreshCw, Search, TableProperties, TerminalSquare, X, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "../ui/button";
 import { DateTimePicker } from "../ui/date-time-picker";
 import { Select } from "../ui/select";
 import { getLastTests } from "../../lib/api";
 import ShareSlackModal from "../account/share-slack-modal";
+import RunComparison from "../automation/run-comparison";
 import { formatDuration, getErrorMessage, cleanLogMessage, endOfMinute } from "../../lib/utils";
 
 const statusMeta = {
   passed: { label: "Başarılı", icon: Check },
   failed: { label: "Başarısız", icon: X },
+  error: { label: "Çalıştırılamadı", icon: Ban },
   running: { label: "Çalışıyor", icon: CircleDashed },
 };
 
@@ -77,6 +79,7 @@ export default function AllTestResults() {
     all: runs.length,
     passed: runs.filter((run) => run.status === "passed").length,
     failed: runs.filter((run) => run.status === "failed").length,
+    error: runs.filter((run) => run.status === "error").length,
     running: runs.filter((run) => run.status === "running").length,
   }), [runs]);
 
@@ -99,7 +102,7 @@ export default function AllTestResults() {
       </section>
 
       <section className="results-archive-summary" aria-label="Sonuç özeti">
-        {[['all', 'Toplam'], ['passed', 'Başarılı'], ['failed', 'Başarısız'], ['running', 'Çalışıyor']].map(([key, label]) => <button type="button" aria-pressed={status === key} className={`is-${key}${status === key ? " is-active" : ""}`} key={key} onClick={() => setStatus(key)}><span>{label}</span><strong>{counts[key]}</strong></button>)}
+        {[['all', 'Toplam'], ['passed', 'Başarılı'], ['failed', 'Başarısız'], ['error', 'Çalıştırılamadı'], ['running', 'Çalışıyor']].map(([key, label]) => <button type="button" aria-pressed={status === key} className={`is-${key}${status === key ? " is-active" : ""}`} key={key} onClick={() => setStatus(key)}><span>{label}</span><strong>{counts[key]}</strong></button>)}
       </section>
 
       <section className="results-archive-card">
@@ -107,7 +110,7 @@ export default function AllTestResults() {
           <label className="results-search"><Search aria-hidden="true" size={16} /><span>Genel filtre</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Test adı, build veya kullanıcı ara" /></label>
           <label className="results-filter-date results-filter-date--start"><span>Başlangıç</span><DateTimePicker value={from} onValueChange={setFrom} max={to || undefined} ariaLabel="Başlangıç tarih ve saat" placeholder="Tarih seç" /></label>
           <label className="results-filter-date"><span>Bitiş</span><DateTimePicker value={to} onValueChange={setTo} min={from || undefined} ariaLabel="Bitiş tarih ve saat" placeholder="Tarih seç" /></label>
-          <label><span>Durum</span><Select value={status} onValueChange={setStatus} ariaLabel="Sonuç durumu" options={[{ value: "all", label: "Tümü" }, { value: "passed", label: "Başarılı" }, { value: "failed", label: "Başarısız" }, { value: "running", label: "Çalışıyor" }]} /></label>
+          <label><span>Durum</span><Select value={status} onValueChange={setStatus} ariaLabel="Sonuç durumu" options={[{ value: "all", label: "Tümü" }, { value: "passed", label: "Başarılı" }, { value: "failed", label: "Başarısız" }, { value: "error", label: "Çalıştırılamadı" }, { value: "running", label: "Çalışıyor" }]} /></label>
           <Button variant="ghost" size="sm" onClick={resetFilters}><FilterX size={14} /> Temizle</Button>
           <Button variant="soft" size="sm" onClick={load} loading={loading}><RefreshCw size={14} /> Yenile</Button>
         </header>
@@ -155,5 +158,5 @@ function BuildDetail({ run, detail, loading, consoleUrl, onShare }) {
   if (loading) return <div className="build-detail-state"><CircleDashed aria-hidden="true" className="spin" size={17} /> Build logları alınıyor…</div>;
   if (!detail) return <div className="build-detail-state">Bu koşu için ayrıntı bulunamadı.</div>;
   const logs = detail.logs || [];
-  return <div className="build-detail-grid"><div className="build-detail-meta"><span className="mini-label">Koşu özeti</span><dl><div><dt>Sonuç</dt><dd>{detail.status === "passed" ? "Başarılı" : detail.status === "failed" ? "Başarısız" : "—"}</dd></div><div><dt>Adım logu</dt><dd>{detail.steps?.length || 0}</dd></div><div><dt>Toplam log</dt><dd>{logs.length}</dd></div><div><dt>Başlatan</dt><dd>{detail.startedBy ? `@${detail.startedBy}` : "—"}</dd></div><div><dt>Run kimliği</dt><dd><code>{run.runId || "—"}</code></dd></div></dl><button type="button" className="button button--primary button--sm" onClick={() => onShare(detail)}><span><Send aria-hidden="true" size={14} /> Slack’e gönder</span></button>{consoleUrl ? <a className="button button--soft button--sm" href={consoleUrl} target="_blank" rel="noreferrer"><span><TerminalSquare aria-hidden="true" size={14} /> ConsoleText’i aç <ExternalLink aria-hidden="true" size={13} /></span></a> : null}</div><div className="build-detail-logs"><div><span className="mini-label">Test ve yaşam döngüsü logları</span><strong>{logs.length} kayıt</strong></div>{logs.length ? logs.map((log, index) => <div className={`build-log-line is-${log.level || "info"}`} key={`${log.timestamp}-${index}`}><span>{String(index + 1).padStart(2, "0")}</span><time>{date(log.timestamp, { second: "2-digit" })}</time><code>{cleanLogMessage(log.message)}</code></div>) : <p>Ayrıntılı adım logu bulunmuyor.</p>}</div></div>;
+  return <><div className="build-detail-grid"><div className="build-detail-meta"><span className="mini-label">Koşu özeti</span><dl><div><dt>Sonuç</dt><dd>{statusMeta[detail.status]?.label || "—"}</dd></div><div><dt>Adım logu</dt><dd>{detail.steps?.length || 0}</dd></div><div><dt>Toplam log</dt><dd>{logs.length}</dd></div><div><dt>Başlatan</dt><dd>{detail.startedBy ? `@${detail.startedBy}` : "—"}</dd></div><div><dt>Run kimliği</dt><dd><code>{run.runId || "—"}</code></dd></div></dl><button type="button" className="button button--primary button--sm" onClick={() => onShare(detail)}><span><Send aria-hidden="true" size={14} /> Slack’e gönder</span></button>{consoleUrl ? <a className="button button--soft button--sm" href={consoleUrl} target="_blank" rel="noreferrer"><span><TerminalSquare aria-hidden="true" size={14} /> ConsoleText’i aç <ExternalLink aria-hidden="true" size={13} /></span></a> : null}</div><div className="build-detail-logs"><div><span className="mini-label">Test ve yaşam döngüsü logları</span><strong>{logs.length} kayıt</strong></div>{logs.length ? logs.map((log, index) => <div className={`build-log-line is-${log.level || "info"}`} key={`${log.timestamp}-${index}`}><span>{String(index + 1).padStart(2, "0")}</span><time>{date(log.timestamp, { second: "2-digit" })}</time><code>{cleanLogMessage(log.message)}</code></div>) : <p>Ayrıntılı adım logu bulunmuyor.</p>}</div></div>{run?.runId ? <div className="build-detail-compare"><RunComparison runId={run.runId} /></div> : null}</>;
 }

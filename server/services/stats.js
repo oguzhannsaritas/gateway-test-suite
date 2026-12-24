@@ -68,14 +68,18 @@ export function todayStats(history, now = new Date(), { timeZone = STATS_TIME_ZO
   const runs = history.filter((run) => dateKey(run.startedAt, timeZone) === today);
   const passed = runs.filter((run) => run.status === 'passed').length;
   const failed = runs.filter((run) => run.status === 'failed').length;
+  const errored = runs.filter((run) => run.status === 'error').length;
   const running = runs.filter((run) => run.status === 'running').length;
+  // A run that never started says nothing about quality, so it does not lower the rate.
+  const judged = runs.length - errored;
   return {
     date: today,
     total: runs.length,
     passed,
     failed,
+    errored,
     running,
-    successRate: runs.length ? Math.round((passed / runs.length) * 10_000) / 100 : 0,
+    successRate: judged ? Math.round((passed / judged) * 10_000) / 100 : 0,
   };
 }
 
@@ -92,7 +96,7 @@ export function mostRunTests(history, limit = 10) {
   }
   return [...grouped.values()].map((row) => ({
     ...row,
-    passRate: row.runs ? Math.round((row.passed / row.runs) * 10_000) / 100 : 0,
+    passRate: row.passed + row.failed ? Math.round((row.passed / (row.passed + row.failed)) * 10_000) / 100 : 0,
   }))
     .sort((a, b) => b.runs - a.runs || a.scenario.localeCompare(b.scenario))
     .slice(0, Math.max(1, Math.min(100, Number(limit) || 10)));

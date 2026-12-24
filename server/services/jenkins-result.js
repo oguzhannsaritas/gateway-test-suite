@@ -159,7 +159,8 @@ export function jenkinsRunResult(scenario, completion, persisted = {}, { runId =
     {
       timestamp: now,
       level: passed ? 'success' : 'error',
-      message: passed ? `🏁 Test başarıyla tamamlandı: ${scenario.name}` : `🏁 Test başarısız tamamlandı: ${scenario.name}`,
+      message: passed ? `🏁 Test başarıyla tamamlandı: ${scenario.name}`
+        : manifest ? `🏁 Test başarısız tamamlandı: ${scenario.name}` : `⛔ Test çalıştırılamadı: ${scenario.name}`,
     },
   ];
   const warningLogs = (persisted.warnings || []).map((message) => ({
@@ -173,7 +174,8 @@ export function jenkinsRunResult(scenario, completion, persisted = {}, { runId =
     scenario: scenario.name,
     type: scenario.type,
     executor: 'jenkins',
-    status: passed ? 'passed' : 'failed',
+    // Without the engine's manifest a failed build says nothing about the test itself.
+    status: passed ? 'passed' : manifest ? 'failed' : 'error',
     jenkinsBuildId: completion.buildId,
     jenkinsBuildUrl: completion.buildUrl,
     startedAt: manifest?.startedAt || now,
@@ -186,6 +188,6 @@ export function jenkinsRunResult(scenario, completion, persisted = {}, { runId =
       videos: persisted.videos || [],
     },
     ...(manifest?.metrics ? { metrics: manifest.metrics } : {}),
-    ...(!passed && !manifest ? { error: 'Jenkins failed before a structured step result manifest was produced' } : {}),
+    ...(!passed && !manifest ? { error: 'Jenkins testi başlatamadan durdu. Build kaydını kontrol et.' } : {}),
   };
 }

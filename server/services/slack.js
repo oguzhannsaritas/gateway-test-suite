@@ -36,19 +36,24 @@ function escapeMrkdwn(value) {
   return String(value ?? '').replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;');
 }
 
+const verdict = (run) => ({
+  passed: { icon: '✅', label: 'Başarılı' },
+  error: { icon: '⛔', label: 'Çalıştırılamadı' },
+}[run.status] || { icon: '❌', label: 'Başarısız' });
+
 /** Slack Block Kit summary of one finished run. */
 export function runSummaryBlocks(run, { note, sender } = {}) {
-  const passed = run.status === 'passed';
+  const { icon, label } = verdict(run);
   const steps = run.steps || [];
   const failedStep = steps.find((step) => step.status === 'failed');
   const fields = [
-    `*Sonuç*\n${passed ? '✅ Başarılı' : '❌ Başarısız'}`,
+    `*Sonuç*\n${icon} ${label}`,
     `*Süre*\n${duration(run)}`,
-    `*Adımlar*\n${steps.filter((step) => step.status === 'passed').length} / ${steps.length} başarılı`,
+    ...(run.status === 'error' ? [] : [`*Adımlar*\n${steps.filter((step) => step.status === 'passed').length} / ${steps.length} başarılı`]),
     `*Çalıştırıcı*\n${run.executor === 'jenkins' ? `Jenkins #${run.jenkinsBuildId ?? '—'}` : 'Yerel'}`,
   ];
   const blocks = [
-    { type: 'header', text: { type: 'plain_text', text: `${passed ? '✅' : '❌'} ${run.scenario}`.slice(0, 150), emoji: true } },
+    { type: 'header', text: { type: 'plain_text', text: `${icon} ${run.scenario}`.slice(0, 150), emoji: true } },
     { type: 'section', fields: fields.map((text) => ({ type: 'mrkdwn', text })) },
   ];
   if (failedStep) {
@@ -60,6 +65,9 @@ export function runSummaryBlocks(run, { note, sender } = {}) {
         text: `*Başarısız adım*\n${escapeMrkdwn(detail)}\n\`\`\`${escapeMrkdwn(String(failedStep.error || run.error || 'Hata ayrıntısı yok').slice(0, 2_400))}\`\`\``,
       },
     });
+  }
+  if (run.status === 'error') {
+    blocks.push({ type: 'section', text: { type: 'mrkdwn', text: `*Neden*\n${escapeMrkdwn(String(run.error || 'Hata ayrıntısı yok').slice(0, 2_400))}` } });
   }
   if (note) blocks.push({ type: 'section', text: { type: 'mrkdwn', text: `*Not*\n${escapeMrkdwn(String(note).slice(0, 1_500))}` } });
   blocks.push({
@@ -135,11 +143,11 @@ export function createSlackService({ fetch: fetchFn = globalThis.fetch } = {}) {
 
   /** Post the run summary and attach the requested evidence in its thread. */
   async function shareRun({ token, channelId, run, files = [], note, sender, includeSummary = true }) {
-    const passed = run.status === 'passed';
+    const { icon, label } = verdict(run);
     const message = await call('chat.postMessage', token, {
       json: {
         channel: channelId,
-        text: `${passed ? '✅' : '❌'} ${run.scenario} — ${passed ? 'başarılı' : 'başarısız'}`,
+        text: `${icon} ${run.scenario} — ${label.toLocaleLowerCase('tr')}`,
         ...(includeSummary ? { blocks: runSummaryBlocks(run, { note, sender }) } : {}),
         unfurl_links: false,
       },

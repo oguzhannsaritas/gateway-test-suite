@@ -13,6 +13,9 @@ export function createRunHistoryStore({ runs, maxEntries = 1_000 }) {
   /** Runs started since an ISO instant, without the list cap: dashboard counts need all of them. */
   const since = (startedAt, { fields } = {}) => runs.find({ startedAt: { $gte: String(startedAt) } }, { sort: { startedAt: -1 }, ...(fields ? { fields } : {}) });
 
+  /** Recent runs of the same test that started before the given one, newest first. */
+  const before = (run, limit = 60) => runs.find({ scenario: run.scenario, startedAt: { $lt: String(run.startedAt) } }, { sort: { startedAt: -1 }, limit });
+
   const findByRunId = (runId) => runs.findOne({ runId: String(runId) });
   const findByJenkinsBuild = (buildId) => runs.findOne({ jenkinsBuildId: Number(buildId) });
   const clear = () => runs.remove({});
@@ -42,7 +45,7 @@ export function createRunHistoryStore({ runs, maxEntries = 1_000 }) {
     return affected.size;
   }
 
-  return { list, since, add, findByRunId, findByJenkinsBuild, clear, detachMedia };
+  return { list, since, before, add, findByRunId, findByJenkinsBuild, clear, detachMedia };
 }
 
 export default createRunHistoryStore;

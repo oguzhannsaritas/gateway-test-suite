@@ -8,8 +8,10 @@ const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1_000;
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1_000;
 const USERNAME = /^[a-z0-9][a-z0-9._-]{2,31}$/u;
 const SYSTEM_ADMIN_ID = 'system-admin';
-const SYSTEM_ADMIN = Object.freeze({ id: SYSTEM_ADMIN_ID, username: 'admin-gateway', displayName: 'Admin Gateway' });
-const isAdminName = (name) => /^admin[ -]+gateway$/u.test(name);
+const SYSTEM_ADMIN = Object.freeze({ id: SYSTEM_ADMIN_ID, username: 'admingateway', displayName: 'AdminGateway' });
+// Nobody may take a name that reads like the system account, e.g. "Admin Gateway" or "ADMİN.GATEWAY".
+const readsAsSystemAdmin = (name) => String(name ?? '').toLowerCase().normalize('NFKD')
+  .replace(/ı/gu, 'i').replace(/[^a-z0-9]/gu, '') === SYSTEM_ADMIN.username;
 
 function httpError(message, statusCode, code) {
   const error = new Error(message);
@@ -21,7 +23,7 @@ function httpError(message, statusCode, code) {
 export function normalizeUsername(input) {
   const username = String(input ?? '').trim().toLowerCase();
   if (!USERNAME.test(username)) {
-    throw new ValidationError('Kullanıcı adı 3-32 karakter olmalı; harf, rakam, nokta, alt çizgi ve tire içerebilir.');
+    throw new ValidationError('Kullanıcı adı 3-32 karakter olmalı; harf, rakam, nokta, alt çizgi ve tire içerebilir, boşluk içeremez.');
   }
   return username;
 }
@@ -35,10 +37,8 @@ function validatePassword(input) {
 
 function cleanDisplayName(input, fallback) {
   const value = String(input ?? '').replace(/\s+/gu, ' ').trim().slice(0, 60);
-  // The platform account signs invites and Slack posts as "Admin Gateway".
-  if (isAdminName(value.toLocaleLowerCase('tr').replace(/[_.]+/gu, ' '))) {
-    throw httpError('Bu görünen ad ayrılmıştır.', 409, 'DISPLAY_NAME_RESERVED');
-  }
+  // The system account signs invites and Slack posts with its display name.
+  if (readsAsSystemAdmin(value)) throw httpError('Bu görünen ad ayrılmıştır.', 409, 'DISPLAY_NAME_RESERVED');
   return value || fallback;
 }
 
@@ -147,7 +147,7 @@ export function createAccountService({ collections, now = () => new Date(), onFi
   }
 
   async function register({ username: rawUsername, password: rawPassword, displayName, inviteCode } = {}) {
-    if (isAdminName(String(rawUsername ?? '').trim().toLowerCase())) throw httpError('Bu kullanıcı adı ayrılmıştır.', 409, 'USERNAME_RESERVED');
+    if (readsAsSystemAdmin(rawUsername)) throw httpError('Bu kullanıcı adı ayrılmıştır.', 409, 'USERNAME_RESERVED');
     const username = normalizeUsername(rawUsername);
     const password = validatePassword(rawPassword);
     const invite = inviteCode ? await findInvite(inviteCode) : null;
@@ -221,10 +221,9 @@ export function createAccountService({ collections, now = () => new Date(), onFi
 
   async function login({ username: rawUsername, password } = {}, { clientKey = '' } = {}) {
     const username = String(rawUsername ?? '').trim().toLowerCase();
-    const admin = isAdminName(username);
-    const name = admin ? SYSTEM_ADMIN.username : username;
-    const key = `${clientKey}:${name}`;
-    const accountKey = `*:${name}`;
+    const admin = username === SYSTEM_ADMIN.username;
+    const key = `${clientKey}:${username}`;
+    const accountKey = `*:${username}`;
     throttle(key);
     throttle(accountKey);
     const fail = () => {
@@ -503,18 +502,26 @@ export function createAccountService({ collections, now = () => new Date(), onFi
 
   async function adminDirectory() {
     const [people, owners] = await Promise.all([
-      users.find({}, { sort: { username: 1 }, fields: ['id', 'username', 'displayName', 'createdAt'] }),
+      users.find({}, { sort: { username: 1 }, fields: ['id', 'username', 'displayName', 'createdAt', 'remoteRecorder'] }),
       members.find({ role: ROLES.OWNER }),
     ]);
     const byId = new Map(people.map((user) => [user.id, publicUser(user)]));
     return {
-      users: [...byId.values()],
+      users: people.map((user) => ({ ...publicUser(user), remoteRecorder: Boolean(user.remoteRecorder) })),
       workspaces: owners.filter((row) => byId.has(row.userId)).map((row) => ({
         id: row.workspaceId,
         name: row.workspaceId === row.userId ? byId.get(row.userId).displayName : `${byId.get(row.userId).displayName} · ${row.workspaceId.slice(0, 8)}`,
         owner: byId.get(row.userId),
       })).sort((left, right) => left.name.localeCompare(right.name, 'tr')),
     };
+  }
+
+  /** Let one person use the browser recorder from another computer. */
+  async function setRemoteRecorder(userId, allowed) {
+    if (typeof allowed !== 'boolean') throw new ValidationError('İzin değeri geçersiz.');
+    if (!await users.findOne({ id: userId })) throw httpError('Kullanıcı bulunamadı.', 404, 'USER_NOT_FOUND');
+    await users.patch({ id: userId }, { remoteRecorder: allowed });
+    return { id: userId, remoteRecorder: allowed };
   }
 
   async function adminWorkspace(workspaceId) {
@@ -557,6 +564,7 @@ export function createAccountService({ collections, now = () => new Date(), onFi
     getUser,
     adminDirectory,
     adminWorkspace,
+    setRemoteRecorder,
     membership,
     getConnections,
     setConnection,

@@ -16,5 +16,10 @@ videos/
 test-results/
 playwright-report/
 
-# Internal documents, kept only on this machine
+# Kept only on this machine: internal documents, editor settings, AI tool files
 docs/
+.idea/
+.claude/
+.agents/
+.hallmark/
+skills-lock.json

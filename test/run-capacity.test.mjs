@@ -158,6 +158,6 @@ describe('run capacity', () => {
 
     events.fail(Object.assign(new Error('boom'), { jenkinsTriggered: true }));
     await assert.rejects(pending, /boom/u);
-    assert.equal(coordinator.snapshot('ws', 'queued').status, 'failed');
+    assert.equal(coordinator.snapshot('ws', 'queued').status, 'error', 'no verdict: the test itself did not fail');
   });
 });

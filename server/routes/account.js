@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { asyncRoute, requireManage } from '../http.js';
+import { asyncRoute, httpError, requireManage } from '../http.js';
 import { normalizeRepository } from '../services/github.js';
 
 const AUTO_NOTIFY = new Set(['off', 'failed', 'all']);
@@ -133,6 +133,13 @@ export function accountRoutes({ accounts, slack, github, secretBox, jenkinsServi
     const token = connection ? secretBox.open(connection.token) : null;
     if (!token) return response.status(409).json({ error: 'GitHub bağlantısı kurulmamış.', message: 'GitHub bağlantısı kurulmamış.', code: 'GITHUB_NOT_CONNECTED' });
     return response.json({ repository: connection.repository, branches: await github.listBranches({ token, repository: connection.repository }) });
+  }));
+
+  router.get('/connections/github/workflows', asyncRoute(async (request, response) => {
+    const connection = (await accounts.getConnections(request.identity.userId)).github;
+    const token = connection ? secretBox.open(connection.token) : null;
+    if (!token) throw httpError('GitHub bağlantısı kurulmamış.', 409, 'GITHUB_NOT_CONNECTED');
+    return response.json({ repository: connection.repository, workflows: await github.listWorkflows({ token, repository: connection.repository }) });
   }));
 
   router.delete('/connections/github', asyncRoute(async (request, response) => {

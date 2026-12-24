@@ -1,12 +1,13 @@
 import { useUiPreferences } from "../ui/ui-preferences";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronDown, CircleDashed, Clock3, ExternalLink, TerminalSquare, X } from "lucide-react";
+import { Ban, Check, ChevronDown, CircleDashed, Clock3, ExternalLink, TerminalSquare, X } from "lucide-react";
 import { useState } from "react";
 import { formatDuration, getErrorMessage, cleanLogMessage } from "../../lib/utils";
 
 const statusMap = {
   passed: { label: "Geçti", icon: Check },
   failed: { label: "Kaldı", icon: X },
+  error: { label: "Çalıştırılamadı", icon: Ban },
   running: { label: "Çalışıyor", icon: CircleDashed },
 };
 

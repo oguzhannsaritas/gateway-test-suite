@@ -59,6 +59,8 @@ export default function AuthPage({ mode }) {
   if (auth.status === "signed-in") return <Navigate to={afterSignIn} replace />;
 
   const field = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
+  // Usernames have no spaces, so a typed or pasted one never reaches the field.
+  const usernameField = (event) => setForm((current) => ({ ...current, username: event.target.value.replace(/\s+/gu, "") }));
   const canRegister = registrationOpen || Boolean(inviteCode);
 
   const submit = async (event) => {
@@ -127,8 +129,8 @@ export default function AuthPage({ mode }) {
           ) : null}
 
           <label className="auth-field">
-            <span>Kullanıcı adı</span>
-            <div><UserRound aria-hidden="true" size={16} /><input value={form.username} onChange={field("username")} autoComplete="username" autoCapitalize="none" spellCheck="false" placeholder="ornek.kullanici" required autoFocus disabled={Boolean(invite?.username) && registering} /></div>
+            <span>Kullanıcı adı {registering ? <small>boşluksuz</small> : null}</span>
+            <div><UserRound aria-hidden="true" size={16} /><input value={form.username} onChange={usernameField} autoComplete="username" autoCapitalize="none" spellCheck="false" placeholder="ornek.kullanici" required autoFocus disabled={Boolean(invite?.username) && registering} /></div>
           </label>
           {registering ? (
             <label className="auth-field">

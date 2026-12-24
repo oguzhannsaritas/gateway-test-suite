@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
+import { once } from 'node:events';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
@@ -215,7 +216,8 @@ describe('backend suites end to end', () => {
       appSecret: 'test-secret',
       recorders: { forUser: () => ({ status: () => ({ running: false }) }), stopAll: async () => {} },
     });
-    appServer = app.listen(0);
+    appServer = app.listen(0, '127.0.0.1');
+    await once(appServer, 'listening');
     base = `http://127.0.0.1:${appServer.address().port}`;
     call = async (method, url, { body, as = token } = {}) => {
       const response = await fetch(base + url, { method, headers: { 'content-type': 'application/json', ...(as ? { authorization: `Bearer ${as}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
